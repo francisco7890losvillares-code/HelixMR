@@ -32,7 +32,7 @@ Los menús también se manejan con el mando: cruceta o stick para moverse, A par
 
 **Cámaras.** Tercera persona, dentro del casco y manillar. «Ver una vuelta» añade la de televisión.
 
-**La moto de cerca.** En el menú, «Verla de cerca y elegir colores»: se gira, se acerca y se elige entre seis decoraciones, con piloto o sin él.
+**La moto de cerca.** En el menú, «Verla de cerca y elegir colores»: se gira, se acerca y se elige entre siete decoraciones, con piloto o sin él.
 
 ## Electrónica en marcha
 
