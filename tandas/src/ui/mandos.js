@@ -28,7 +28,7 @@ export class Mandos {
 
   /** Qué mando hay, o por qué no lo hay. */
   estado() {
-    const { e, d } = this, p = e.ficha(); if (d === 'b') this.estado_.textContent = e.vetado ? 'El navegador no deja usar el mando dentro de esta página. Descarga el juego, ábrelo desde tu ordenador y ahí funciona.' : !p ? 'No se ve ningún mando. Conéctalo por USB o Bluetooth y pulsa uno de sus botones.' : `${p.nombre}, conectado.${p.estandar ? '' : ' El navegador no conoce este modelo: si algo no responde como debe, reasígnalo aquí.'}`;
+    const { e, d } = this, p = e.ficha(); if (d === 'b') this.estado_.textContent = e.vetado ? `Dentro de esta página el navegador no deja usar el mando. ${this.J.descarga ? 'Descarga el juego' : 'Usa el archivo del juego'} y ábrelo en tu ordenador: ahí sí funciona.` : !p ? 'No se ve ningún mando. Conéctalo por USB o Bluetooth y pulsa uno de sus botones.' : `${p.nombre}, conectado.${p.estandar ? '' : ' El navegador no conoce este modelo: si algo no responde como debe, reasígnalo aquí.'}`;
     else this.estado_.textContent = d === 'k' ? 'Pulsa una casilla y después la tecla que quieras. Al usarla, se ilumina su fila.' : 'Arrastra con un pulgar para inclinar y pisa los pedales con el otro. Si deslizas el dedo hacia abajo sobre un pedal, lo aflojas.';
     this.raiz.classList.toggle('vetado', e.vetado); if (this.pad !== (p?.nombre ?? '')) { this.pad = p?.nombre ?? ''; if (d === 'b' && !this.pend) this.pinta(); }
   }

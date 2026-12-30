@@ -45,7 +45,8 @@ export async function crearEscenario(escena, c, img, cal) {
   const atlas = lienzoTextura(1024, 688, pintaAtlas, { aniso: an }), O = new Obra(), Q = new Placas(1024, 688), V = new Placas(256, 64);
   obras(c, O, Q, V);
   fijo(O.malla()); fijo(Q.malla(new THREE.MeshStandardMaterial({ map: atlas, roughness: 0.7, side: THREE.DoubleSide }))); fijo(Q.dos.malla(new THREE.MeshStandardMaterial({ map: atlas, roughness: 0.7 })));
-  const reja = lienzoTextura(256, 64, (g) => { g.clearRect(0, 0, 256, 64); g.strokeStyle = 'rgba(190,196,198,.55)'; g.lineWidth = .8; for (let i = -64; i < 256; i += 4) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i + 64, 64); g.moveTo(i + 64, 0); g.lineTo(i, 64); g.stroke(); } g.fillStyle = 'rgba(150,155,158,1)'; g.fillRect(0, 0, 256, 3); g.fillRect(0, 0, 4, 64); }, { aniso: an });
+  // alambre fino y con muchos puntos por malla: de lejos se funde en un velo y no hace dibujos
+  const reja = lienzoTextura(1024, 256, (g) => { g.fillStyle = 'rgba(150,155,158,.01)'; g.fillRect(0, 0, 1024, 256); g.strokeStyle = 'rgba(196,202,204,.75)'; g.lineWidth = 1.3; for (let i = -256; i < 1024; i += 16) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i + 256, 256); g.moveTo(i + 256, 0); g.lineTo(i, 256); g.stroke(); } g.fillStyle = 'rgba(150,155,158,1)'; g.fillRect(0, 0, 1024, 9); g.fillRect(0, 0, 11, 256); }, { aniso: an });
   const vj = fijo(V.malla(new THREE.MeshStandardMaterial({ map: reja, transparent: true, depthWrite: false, side: THREE.DoubleSide, roughness: .6, metalness: .3 })), false); vj.renderOrder = 3;
 
   // --- calle de boxes y marcas pintadas

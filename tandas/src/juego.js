@@ -22,6 +22,7 @@ import { Hud } from './ui/hud.js';
 import { Menu } from './ui/menu.js';
 import { Sonido } from './sonido/sonido.js';
 import { carga, calidad, guarda } from './opciones.js';
+import { prepara } from './descarga.js';
 import { AJUSTES, AJUSTE, BASE } from './fisica/electronica.js';
 
 const $ = (s) => document.querySelector(s), clamp = (x, a, b) => (x < a ? a : x > b ? b : x), suave = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, azar = (a = 1, b = 0) => b + Math.random() * a;
@@ -215,6 +216,6 @@ class Juego {
 async function arranca(previo) {
   const av = globalThis.avance ?? (() => { }), J = new Juego();
   try { await J.carga(av); } catch (e) { console.error(e); const t = $('#t-carga'); t.textContent = /webgl/i.test(String(e?.message)) ? 'Este navegador no puede mostrar gráficos 3D (hace falta WebGL 2). Prueba con Chrome, Edge, Firefox o Safari al día.' : `No se ha podido cargar el juego: ${e?.message ?? e}`; $('#barra').hidden = true; return; }
-  av(100); $('#carga').classList.add('fin'); setTimeout(() => $('#carga')?.remove(), 700); globalThis.tandas = J; if (previo?.enPista) { J.sale(); J.pausa(); } requestAnimationFrame(J.cuadro); globalThis.claude?.hot?.snapshot?.(() => ({ enPista: J.estado === 'pista' }));
+  av(100); $('#carga').classList.add('fin'); setTimeout(() => $('#carga')?.remove(), 700); globalThis.tandas = J; prepara([...document.querySelectorAll('.baja')]).then((si) => { J.descarga = si; J.menu.mandos.estado(); }); if (previo?.enPista) { J.sale(); J.pausa(); } requestAnimationFrame(J.cuadro); globalThis.claude?.hot?.snapshot?.(() => ({ enPista: J.estado === 'pista' }));
 }
 const hot = globalThis.claude?.hot; if (hot?.ready) hot.ready(arranca); else arranca(hot?.data);

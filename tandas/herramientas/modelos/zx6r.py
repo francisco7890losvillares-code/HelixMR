@@ -19,7 +19,7 @@ def nodos(solo=()):
     N = []; eje_maneta = lambda s: tuple(PUNO(s, .195) + triedro(s)[:, 0] * .034)
     def pon(nombre, f, **k):
         if not solo or nombre in solo: N.append(dict(nombre=nombre, malla=f(), **k))
-    pon('carenado', carenado); pon('deposito', lambda: deposito() + tapas_deposito() + asiento()); pon('colin', lambda: colin() + piloto_marco()); pon('cuadro', cuadro)
+    pon('carenado', carenado); pon('deposito', lambda: deposito() + tapas_deposito() + asiento() + tapas_lateral()); pon('colin', lambda: colin() + piloto_marco()); pon('cuadro', cuadro)
     pon('chasis', chasis); pon('motor', lambda: motor() + escape() + estriberas()); pon('luces', luces, grupo='luz'); pon('pilotoLed', piloto_led, grupo='luz')
     pon('direccion', direccion, padre='giro'); pon('punoIzq', lambda: puno(1), padre='giro'); pon('punoDer', lambda: puno(-1), padre='giro', pivote=tuple(PUNO(-1, .3)))
     pon('manetaIzq', lambda: maneta(1), padre='giro', pivote=eje_maneta(1)); pon('manetaDer', lambda: maneta(-1), padre='giro', pivote=eje_maneta(-1))

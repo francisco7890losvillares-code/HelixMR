@@ -1,11 +1,13 @@
 /** Recorrer los menús sin ratón: con la cruceta, el stick o las flechas se va al control más cercano en esa dirección. */
 const raiz = () => [...document.querySelectorAll('dialog[open]')].pop() ?? document.querySelector('#menu:not([hidden]), #vitrina:not([hidden])');
-const activo = (r) => (r?.contains(document.activeElement) && document.activeElement !== r ? document.activeElement : null);
-const enfoca = (e) => { document.body.classList.add('foco'); e.focus({ preventScroll: true }); e.scrollIntoView({ block: e.closest('.fijo') ? 'nearest' : 'center', inline: 'nearest' }); };
-addEventListener('pointerdown', () => document.body.classList.remove('foco'), true);
+// Dentro de otra página el navegador puede no dejar mover el foco hasta que se pulsa en ella: mientras tanto se lleva la cuenta aquí.
+let marca = null; const marcar = (e) => { marca?.classList.remove('aqui'); marca = e; e?.classList.add('aqui'); };
+const activo = (r) => { const a = document.activeElement; return !r ? null : marca && r.contains(marca) && marca.getClientRects().length ? marca : r.contains(a) && a !== r ? a : null; };
+const enfoca = (e) => { document.body.classList.add('foco'); e.focus({ preventScroll: true }); marcar(document.activeElement === e ? null : e); e.scrollIntoView({ block: e.closest('.fijo') ? 'nearest' : 'center', inline: 'nearest' }); };
+addEventListener('pointerdown', () => { document.body.classList.remove('foco'); marcar(null); }, true); addEventListener('focusin', () => marcar(null));
 
 /** ¿El foco está en un control que cambia de valor con izquierda y derecha? */
-export const valorFoco = () => document.activeElement?.type === 'range';
+export const valorFoco = () => activo(raiz())?.type === 'range';
 /** Pulsa lo que tenga el foco (el botón de aceptar del mando). */
 export function pulsa() { const r = raiz(), a = activo(r); if (a) a.click(); else if (r) navega(0, 1); }
 

@@ -1,49 +1,80 @@
 # Tandas
 
-Juego de motos en circuito para el navegador, con física medianamente realista. Primer boceto: una **Kawasaki Ninja ZX-6R (636)** en el **Circuito de Almería**.
+Juego de motos en circuito para el navegador, con física medianamente realista: una **Kawasaki Ninja ZX-6R (636)** en el **Circuito de Almería**.
 
 ## Jugar
 
-Abre `dist/tandas.html` con doble clic en Chrome, Edge, Firefox o Safari al día. Es un solo archivo: no hay que instalar nada ni hace falta internet.
+Abre `dist/tandas.html` con doble clic en Chrome, Edge, Firefox o Safari al día. Es un solo archivo: no hay que instalar nada ni hace falta internet. El mando se conecta por USB o Bluetooth y el navegador lo ve en cuanto pulsas uno de sus botones.
+
+Estos son los controles de serie. **Todos se pueden cambiar** en Ajustes → Controles, con dos teclas y dos botones por acción, y se guardan en el navegador.
 
 | | Teclado | Mando | Pantalla táctil |
 |---|---|---|---|
-| Gas | ↑ o W | Gatillo derecho | Pedal «Gas» |
-| Frenar | ↓ o S | Gatillo izquierdo | Pedal «Freno» |
-| Freno trasero | Espacio | B | |
-| Inclinar | ← → o A D | Stick izquierdo | Arrastrar con el pulgar izquierdo |
-| Subir y bajar marcha | E y Q | A y X | + y − (con cambio manual) |
-| Cambiar de cámara | C o 1 a 4 | Y | «Cámara» |
-| Mirar atrás | B | Pulsar un stick | |
+| Gas | ↑ o W | RT / R2 | Pedal «Gas» |
+| Freno delantero | ↓ o S | LT / L2 | Pedal «Freno» |
+| Freno trasero | Espacio | B / ○ | |
+| Inclinar | ← → o A D | Stick izquierdo | Arrastrar con el otro pulgar |
+| Subir y bajar marcha | E y Q | A y X (✕ y □), o RB y LB | «Subir» y «Reducir», con cambio manual |
+| Electrónica: elegir ajuste | F y V, o 1 a 5 | Cruceta ↓ y ↑ | Botón del centro, sobre los pedales |
+| Electrónica: subir y bajar nivel | X y Z | Cruceta → y ← | + y − |
+| Cambiar de cámara | C | Y / △ | «Cámara» |
+| Mirar atrás | B | Stick derecho hacia abajo, o pulsarlo | |
 | Volver a la pista | R | Select | «Volver a pista» |
-| Línea de trazada | L | Cruceta arriba | |
-| Telemetría | T | Cruceta abajo | |
-| Quitar el marcador | H | | |
+| Neumáticos y suspensión | T | | |
+| Línea de trazada | L | | |
+| Marcador completo, esencial o ninguno | H | | |
 | Silencio | M | | |
-| Pausa | Esc | Start | «Pausa» |
+| Pausa | P o Esc | Start | «Pausa» |
 
-**Niveles.** *Fácil*: la moto sigue la trazada y frena sola si llegas pasado. *Normal*: llevas tú la dirección, el gas y el freno, con ayuda para mantener la línea, ABS y control de tracción. *Pro*: pides la inclinación directamente, cambias a mano y te puedes caer por pasarte de tumbar, de freno o de gas. Cada ayuda se puede poner y quitar por separado en Ajustes.
+Los menús también se manejan con el mando: cruceta o stick para moverse, A para aceptar, B para volver y LB y RB para cambiar de pestaña.
 
-**Cámaras.** Tercera persona, dentro del casco, manillar y televisión.
+**Niveles.** *Fácil*: la moto sigue la trazada y frena sola si llegas pasado. *Normal*: llevas tú la dirección, el gas y el freno, con ayuda para mantener la línea y un límite de inclinación. *Pro*: pides la inclinación directamente, cambias a mano y te puedes caer por pasarte de tumbar, de freno o de gas. Cada ayuda se puede poner y quitar por separado en Ajustes.
+
+**Cámaras.** Tercera persona, dentro del casco y manillar. «Ver una vuelta» añade la de televisión.
+
+**La moto de cerca.** En el menú, «Verla de cerca y elegir colores»: se gira, se acerca y se elige entre seis decoraciones, con piloto o sin él.
+
+## Electrónica en marcha
+
+Cinco ajustes que se cambian sin parar, como en una moto de carreras. Más nivel es siempre más de eso.
+
+| | Niveles | Qué cambia |
+|---|---|---|
+| **TC**, control de tracción | 0 a 5 | cuánto deja patinar la trasera al abrir gas |
+| **ABS** | 0 a 3 | 1 sólo delante, 2 pista, 3 calle; con 0 se puede bloquear |
+| **AC**, anticaballito | 0 a 3 | cuánto deja levantar la rueda delantera |
+| **FM**, freno motor | 1 a 5 | cuánto retiene al cortar gas |
+| **POT**, potencia | 1 a 3 | lluvia, media y toda |
+
+Lo que hace cada nivel, medido con `pruebas/electronica.mjs`. Se cambia sólo ese ajuste; el resto se queda en su nivel normal (TC 3, ABS 2, AC 2, FM 3, POT 3):
+
+| | 0 | 1 | 2 | 3 | 4 | 5 |
+|---|---|---|---|---|---|---|
+| **TC**: a fondo en 1ª a 46°, goma fría | caída a los 0,4 s | caída a los 0,6 s | se cruza 9° | 6° | 3° | 3°, y sale algo más lenta |
+| **ABS**: de 200 a 0 km/h, a fondo | da la voltereta | 139 m | 140 m | 144 m | | |
+| **AC**: rueda delantera, a fondo en 1ª | vuelca a los 1,5 s | sube 32 cm | 12 cm | 4 cm | | |
+| **AC**: 0 a 100 km/h | | 4,1 s | 3,6 s | 4,0 s | | |
+| **FM**: de 160 a 100 km/h sin gas, en 3ª | | 10,7 s | 8,0 s | 6,2 s | 5,3 s | 4,5 s |
+| **POT**: 0 a 200 km/h | | 15,0 s | 10,3 s | 9,4 s | | |
 
 ## Qué simula
 
 - **Chasis**: once grados de libertad resueltos mil veces por segundo. Las dos suspensiones, la dirección y cada rueda se mueven por separado, así que el peso pasa de una rueda a otra al frenar y al acelerar, la horquilla se hunde, la moto se encabrita y la rueda trasera se levanta porque lo piden las fuerzas, no porque esté animado.
 - **Neumáticos**: Fórmula Mágica con agarre combinado (frenar y tumbar gastan del mismo agarre), empuje por caída, longitudes de relajación, sensibilidad a la carga, desgaste y temperatura en tres bandas: izquierda, centro y derecha.
 - **Motor y transmisión**: curva de par del 636, embrague, inercia, freno motor y las seis relaciones de catálogo.
-- **Electrónica**: ABS, control de tracción, anticaballitos y límite de inclinación.
+- **Electrónica**: control de tracción, ABS, anticaballito, freno motor y mapas de potencia, por niveles y en marcha, más un límite de inclinación que se puede quitar.
 - **Pista**: altura, peralte, pianos, tierra, grava y escapatorias, cada uno con su agarre.
 
 Cifras medidas con `pruebas/banco.mjs`:
 
 | | |
 |---|---|
-| 0 a 100 km/h | 3,5 s |
-| 0 a 200 km/h | 9,3 s |
+| 0 a 100 km/h | 3,6 s |
+| 0 a 200 km/h | 9,4 s |
 | Velocidad punta | 255 km/h |
-| Frenada de 99 a 0 km/h | 38,8 m, con la horquilla hundida 117 mm |
+| Frenada de 99 a 0 km/h | 38,7 m, con la horquilla hundida 117 mm |
 | Curva sostenida a 50° | 1,15 g |
-| Vuelta del piloto automático | 1:55,6 |
+| Vuelta del piloto automático | 1:55,7 |
 
 Lo que Kawasaki no publica (inercias, muelles, rigidez y agarre de la goma) está **estimado** con valores habituales en una supersport de 600.
 
@@ -60,12 +91,16 @@ node herramientas/construye.mjs      # deja el juego en dist/tandas.html
 
 ```sh
 node pruebas/banco.mjs               # aceleración, frenada y curva
+node pruebas/electronica.mjs         # qué cambia cada nivel de la electrónica
 node pruebas/limites.mjs             # situaciones límite, con y sin ayudas
 node pruebas/vuelta.mjs 1.0          # vueltas del piloto automático a ese ritmo
 node pruebas/teclado.mjs teclas 0.75 1   # jugador simulado (teclas, guiado, unDedo o libre), nivel y semilla
 node pruebas/pista.mjs               # superficies, pianos, escapatorias y protecciones
 node pruebas/malla.mjs               # geometría del circuito
+node pruebas/navegador.mjs controles # el juego entero en un navegador; hace falta Playwright
 ```
+
+`navegador.mjs` tiene seis pruebas: `teclado`, `controles` (reasignar teclas y botones), `mando` (con uno simulado), `tactil`, `moto` (expositor y colores) y `marco` (el juego dentro de otra página).
 
 ## Carpetas
 
@@ -76,9 +111,11 @@ node pruebas/malla.mjs               # geometría del circuito
 | `src/pista/` | circuito, superficies, choques y piloto automático |
 | `src/vista/` | escena, materiales, moto y piloto animados, cámaras y efectos |
 | `src/sonido/`, `src/ui/` | motor sintetizado, marcador y menús |
-| `src/asistente.js`, `src/entrada.js` | ayudas de conducción; teclado, mando y pantalla táctil |
+| `src/asistente.js` | ayudas de conducción |
+| `src/controles.js`, `src/entrada.js` | qué tecla o botón hace cada cosa; lectura de teclado, mando y pantalla táctil |
+| `src/descarga.js` | botón «Descargar el juego» cuando se juega como artefacto de Claude |
 | `herramientas/circuito/` | descarga los datos abiertos de un circuito real y lo construye |
-| `herramientas/modelos/` | modelos 3D de la moto y del piloto, hechos por código con Blender (`bpy`) |
+| `herramientas/modelos/` | modelos 3D hechos por código con Blender (`bpy`): `zx6r.py` monta la moto con su carrocería, su mecánica y su puesto de mando; `piloto.py` hace el piloto |
 | `herramientas/texturas/`, `herramientas/fuentes/` | suelos, vegetación y cifras del marcador |
 
 **Otra moto** necesita una ficha como `src/motos/zx6r.js` y un modelo como `herramientas/modelos/zx6r.py`. **Otro circuito** necesita una configuración como `herramientas/circuito/almeria.json`; los pasos están al principio de `descargar.py` y `construir.py`.

@@ -46,14 +46,14 @@ const luzEm = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <em
 export class Moto3D {
   /** A y B: modelos de la moto y del piloto ya leídos (leeModelo). fantasma = silueta sin sombras ni detalles. fino = barniz y relieve de los materiales. */
   constructor(ficha, A, B, { aniso = 8, sombra = true, fantasma = null, fino = true, colores = 'verde' } = {}) {
-    this.f = ficha; this.meta = A.meta; this.pm = B.meta; if (fantasma) sombra = false;
+    this.f = ficha; this.meta = A.meta; this.pm = B.meta; if (fantasma) sombra = false; this.sombra = sombra;
     const G = () => new THREE.Group(), ref = [0.65, 0, 0.60]; this.raiz = G(); this.chasis = G(); this.raiz.add(this.chasis); aT(ref, this.chasis.position).negate();
     const nudo = (padre, piv, mundo) => { const g = G(); aT(piv, g.position); if (mundo) g.position.sub(mundo); padre.add(g); return g; };
     this.giro = nudo(this.chasis, A.meta.pivDir); this.brazo = nudo(this.chasis, A.meta.pivBasc); this.desliza = G(); this.giro.add(this.desliza); const O = { giro: aT(A.meta.pivDir), brazo: aT(A.meta.pivBasc), desliza: aT(A.meta.pivDir) };
     this.ejeDir = aT(A.meta.ejeDir).normalize();
     let mats; const com = { roughness: 1, metalness: 1, side: THREE.DoubleSide };
     this.uDentro = { value: 0 }; if (fantasma) { this.mat = this.matPiel = this.matFreno = fantasma; mats = { goma: fantasma, luz: fantasma }; } else {
-      this.pal = creaPaleta(); this.pinta(colores); this.fino = fino; const pint = { paleta: this.pal, acabados: fino }, barniz = { ...com, clearcoat: fino ? 1 : 0, clearcoatRoughness: .03 };
+      this.pal = creaPaleta(); this.pinta(colores); const pint = { paleta: this.pal, acabados: fino }, barniz = { ...com, clearcoat: fino ? 1 : 0, clearcoatRoughness: .03 };
       this.mat = parcheVertices(new THREE.MeshPhysicalMaterial(barniz), null, pint); const [mg, rg] = texturaGoma(aniso), luz = parcheVertices(new THREE.MeshStandardMaterial({ ...com, emissive: 0xffffff, emissiveIntensity: 2.2 }), luzEm, { acabados: false }); this.matFreno = parcheVertices(new THREE.MeshStandardMaterial({ ...com, emissive: 0xffffff, emissiveIntensity: .7 }), luzEm, { acabados: false }); this.cuadro = new Cuadro(ficha);
       // el mono tiene su propio material: visto desde dentro del casco o del manillar se quita el tronco (no su sombra)
       this.matPiel = parcheVertices(new THREE.MeshPhysicalMaterial(barniz), (s) => {
@@ -63,7 +63,7 @@ export class Moto3D {
       mats = { goma: new THREE.MeshStandardMaterial({ map: mg, roughnessMap: rg, roughness: .92, metalness: 0 }), luz, cristal: new THREE.MeshPhysicalMaterial({ color: 0x14181b, roughness: .03, metalness: 0, transparent: true, opacity: .26, side: THREE.DoubleSide, depthWrite: false, envMapIntensity: 1.15 }), pantalla: new THREE.MeshStandardMaterial({ color: 0x050607, roughness: .22, emissive: 0xffffff, emissiveMap: this.cuadro.t, emissiveIntensity: 1.25 }) };
     }
     this.piezas = {}; const pon = (nombre, n, padre, mat, cero) => { const m = new THREE.Mesh(n.geo, mat); aT(n.pivote, m.position); if (cero) m.position.sub(cero); m.castShadow = sombra && !['cristal', 'pantalla', 'luz'].includes(n.grupo) && !/puno|maneta|cuadro|cadena/.test(nombre); m.receiveShadow = n.grupo !== 'cristal'; if (m.castShadow) m.layers.enable(2); m.frustumCulled = false; padre.add(m); this.piezas[nombre] = m; return m; };
-    for (const k in A.nodos) { const n = A.nodos[k]; if (fantasma && /cristales|pantalla|cuadro|motor|chasis|maneta|cadena/.test(k)) continue; const padre = n.padre ? this[n.padre] : this.chasis; pon(k, n, padre, k === 'pilotoLed' ? this.matFreno : mats[n.grupo] ?? this.mat, n.padre ? O[n.padre] : null); } if (this.piezas.cristales) this.piezas.cristales.renderOrder = 5;
+    for (const k in A.nodos) { const n = A.nodos[k]; if (fantasma && /cristales|pantalla|cuadro|motor|chasis|maneta|cadena/.test(k)) continue; const padre = n.padre ? this[n.padre] : this.chasis; pon(k, n, padre, k === 'pilotoLed' ? this.matFreno : mats[n.grupo] ?? this.mat, n.padre ? O[n.padre] : null); } if (this.piezas.cristales) this.piezas.cristales.renderOrder = 5; this.detalle(fino);
 
     // --- piloto: esqueleto plano (cada hueso se coloca directamente en coordenadas de la moto)
     this.piloto = G(); this.chasis.add(this.piloto); const P = this.pm, n = B.nodos.piloto, g = n.geo, X = g.userData.extra; if (X) { const nv = X.length / 8, si = new Uint8Array(nv * 4), sw = new Uint8Array(nv * 4); for (let i = 0; i < nv; i++) for (let j = 0; j < 4; j++) { si[i * 4 + j] = X[i * 8 + j]; sw[i * 4 + j] = X[i * 8 + 4 + j]; }
@@ -78,8 +78,8 @@ export class Moto3D {
 
   /** Colores de la carrocería, las llantas y el mono. */
   pinta(id) { if (this.pal) ponPaleta(this.pal, decoracion(id).c); }
-  /** Con pocos medios se quita la capa de barniz y el relieve de los materiales. */
-  detalle(fino) { if (!this.pal || fino === this.fino) return; this.fino = fino; for (const m of [this.mat, this.matPiel]) { m.clearcoat = fino ? 1 : 0; if (fino) delete m.defines.SIN_ACABADO; else m.defines.SIN_ACABADO = ''; m.needsUpdate = true; } }
+  /** Con pocos medios se quita la capa de barniz, el relieve de los materiales y la sombra de lo que va dentro del carenado. */
+  detalle(fino) { if (!this.pal || fino === this.fino) return; this.fino = fino; for (const m of [this.mat, this.matPiel]) { m.clearcoat = fino ? 1 : 0; if (fino) delete m.defines.SIN_ACABADO; else m.defines.SIN_ACABADO = ''; m.needsUpdate = true; } for (const k of ['motor', 'chasis', 'direccion', 'botella']) this.piezas[k].castShadow = fino && this.sombra; }
 
   /** Coloca todo según el estado físico. mira = giro de la cabeza hacia la curva (rad, + izquierda). */
   actualiza(m, dt, { mira = 0, extra = 0 } = {}) {

@@ -6,7 +6,7 @@ export const CAMARAS = [{ id: 'tercera', nombre: 'Tercera persona', corto: 'Terc
 
 export class Camaras {
   constructor(circuito, altura) {
-    this.c = circuito; this.alt = altura; this.cam = new THREE.PerspectiveCamera(60, 1, .12, 42000); this.calma = false; this.man = [.86, 1.165, -.17, 72]; this.corta(); this.tv = [];
+    this.c = circuito; this.alt = altura; this.cam = new THREE.PerspectiveCamera(60, 1, .12, 42000); this.calma = false; this.man = [.86, 1.165, -.17, 72]; this.mira = [.34, .32]; this.corta(); this.tv = [];
     // puntos de televisión: por fuera de la pista, cada 230 m, algo elevados
     const c = circuito, w = c.datos.ancho / 2; for (let s = 60; s < c.L - 60; s += 233) { const i = c.indice(s) | 0; let k = 0; for (let q = -25; q <= 25; q++) k += c.k[(i + q + c.n) % c.n]; const l = k > 0 ? 1 : 0, f = Math.max(9, (c.valla[l][i] || 0) + 3.2, Math.min(c.libre[l][i] - w - 2, 15)), p = c.punto(i, (l ? -1 : 1) * (w + f)); this.tv.push({ s, p: V(p[0], altura(p[0], p[1]) + 2.6 + (s * 7 % 3), -p[1]) }); }
   }
@@ -26,8 +26,8 @@ export class Camaras {
       cam.position.set(x, z, -y); const mz = cae ? .5 : .70; cam.up.set(0, 1, 0); cam.lookAt(B[0] + cx * 2.4 + sy * lat, this.zs + mz, -(B[1] + sy * 2.4 - cx * lat)); this.rolC += ((atras || cae ? 0 : m.lean) * .20 - this.rolC) * (1 - Math.exp(-dt * 6)); cam.rotateZ(-this.rolC); fov = this._fov(50 + 15 * suave(12, 72, vel), 46);
     } else if (id === 'casco') {
       const ac = suave(.36, 1, M.ac), o = V(-.125, 0, -.015).applyQuaternion(M.qCab).add(M.pCab); M.piloto.updateWorldMatrix(true, false); const P = V(o.x, o.z, -o.y).applyMatrix4(M.piloto.matrixWorld); cam.position.copy(P);
-      // la mirada va a la salida de la curva; el cuello endereza parte de la inclinación
-      const y = this.rum + clamp(this.vista * .62, -.60, .60) + (atras ? Math.PI : 0), pend = clamp((c.z[j] - c.z[i]) / Math.max(12, vel * .85 + 4), -.10, .10), cab = -.245 + .16 * ac + pend * .8 + .03 * M.pose.fr; const f = V(Math.cos(y) * Math.cos(cab), Math.sin(cab), -Math.sin(y) * Math.cos(cab)); cam.up.set(0, 1, 0); cam.lookAt(P.clone().add(f)); this.rolC += (m.lean * (this.calma ? .25 : .52) - this.rolC) * (1 - Math.exp(-dt * 9)); cam.rotateZ(atras ? this.rolC : -this.rolC); fov = this._fov(74 + 5 * suave(20, 72, vel), 60); near = .10;
+      // la mirada va hacia la salida de la curva, sin perder de vista la moto; el cuello endereza parte de la inclinación
+      const y = this.rum + clamp(this.vista * this.mira[0], -this.mira[1], this.mira[1]) + (atras ? Math.PI : 0), pend = clamp((c.z[j] - c.z[i]) / Math.max(12, vel * .85 + 4), -.10, .10), cab = -.245 + .16 * ac + pend * .8 + .03 * M.pose.fr; const f = V(Math.cos(y) * Math.cos(cab), Math.sin(cab), -Math.sin(y) * Math.cos(cab)); cam.up.set(0, 1, 0); cam.lookAt(P.clone().add(f)); this.rolC += (m.lean * (this.calma ? .25 : .52) - this.rolC) * (1 - Math.exp(-dt * 9)); cam.rotateZ(atras ? this.rolC : -this.rolC); fov = this._fov(74 + 5 * suave(20, 72, vel), 60); near = .10;
     } else if (id === 'manillar') {
       M.chasis.updateWorldMatrix(true, false); const q = new THREE.Quaternion(), p = V(), e = V(); M.chasis.matrixWorld.decompose(p, q, e); cam.position.copy(V(this.man[0], this.man[1], 0).applyMatrix4(M.chasis.matrixWorld)); const b = new THREE.Quaternion().setFromEuler(new THREE.Euler(this.man[2], -Math.PI / 2 + (atras ? Math.PI : 0), 0, 'YXZ')); cam.quaternion.copy(q).multiply(b); cam.updateMatrixWorld(); fov = this._fov(this.man[3] + 5 * suave(20, 72, vel), 60); near = .08; this.rolC = m.lean;
     } else {

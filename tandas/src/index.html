@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Tandas de motos</title>
-<meta name="claude:search" content="Videojuego de motos en 3D para el navegador: se pilota una Kawasaki Ninja ZX-6R en el Circuito de Almería. Física de neumáticos y suspensiones con transferencia de pesos, cámaras de tercera persona, casco y manillar, cronómetro, fantasma, telemetría y ayudas. Se juega con teclado, mando o pantalla táctil. Simulador de motociclismo, juego de carreras, tandas en circuito.">
+<meta name="claude:search" content="Videojuego de motos en 3D para el navegador: se pilota una Kawasaki Ninja ZX-6R en el Circuito de Almería. Física de neumáticos y suspensiones con transferencia de pesos, y electrónica que se cambia en marcha: control de tracción, ABS, anticaballito, freno motor y potencia. Cámaras de tercera persona, casco y manillar, seis decoraciones, cronómetro, fantasma y telemetría. Se juega con teclado, mando o pantalla táctil, y todos los botones se pueden cambiar. Simulador de motociclismo, tandas en circuito.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0c0f0c">
 <style>/*ESTILO*/</style>
@@ -24,18 +24,18 @@
   <div id="t-manillar"><div id="t-base"><span>◂</span><div id="t-pomo"></div><span>▸</span></div></div>
   <button id="t-freno" type="button">Freno</button><button id="t-gas" type="button">Gas</button>
   <div id="t-elec"><button type="button" data-a="elMenos" aria-label="Bajar el nivel">−</button><button type="button" data-a="elSig" id="t-ajuste" aria-label="Siguiente ajuste de la electrónica"><b>TC</b><em class="num">3</em></button><button type="button" data-a="elMas" aria-label="Subir el nivel">+</button></div>
-  <div id="t-botones"><button type="button" data-a="pausa">Pausa</button><button type="button" data-a="camara">Cámara</button><button type="button" data-a="recolocar">Volver a pista</button><button type="button" data-a="bajar" class="marcha" aria-label="Bajar marcha">−</button><button type="button" data-a="subir" class="marcha" aria-label="Subir marcha">+</button></div>
+  <div id="t-botones"><button type="button" data-a="pausa">Pausa</button><button type="button" data-a="camara">Cámara</button><button type="button" data-a="recolocar">Volver a pista</button><button type="button" data-a="bajar" class="marcha" aria-label="Bajar marcha">Reducir</button><button type="button" data-a="subir" class="marcha" aria-label="Subir marcha">Subir</button></div>
 </div>
 
 <main id="menu" class="panel" hidden>
   <div class="dentro">
-    <h1>Tandas</h1>
+    <div class="cab"><h1>Tandas</h1><div class="menor"><claude-share hidden><button type="button">Compartir</button></claude-share><claude-comment hidden><button type="button">Comentar</button></claude-comment></div></div>
     <section><div class="cab"><h2 id="l-moto">Moto</h2><button id="ver-moto" type="button">Verla de cerca y elegir colores</button></div><div id="motos" class="fila" role="radiogroup" aria-labelledby="l-moto"></div><p id="ficha"></p></section>
     <section class="circuito"><div><h2 id="l-circ">Circuito</h2><p class="gordo">Circuito de Almería</p><p id="f-circ"></p></div><svg id="trazado" viewBox="0 0 200 150" aria-hidden="true"></svg></section>
     <section><h2 id="l-nivel">Nivel</h2><div id="niveles" class="seg" role="radiogroup" aria-labelledby="l-nivel"></div><p id="t-nivel"></p></section>
     <section><h2 id="l-cam">Cámara</h2><div id="cams" class="seg" role="radiogroup" aria-labelledby="l-cam"></div></section>
     <div class="acciones primaria"><button id="salir-pista" class="principal" type="button">Salir a pista</button><button id="ver-demo" type="button">Ver una vuelta</button></div>
-    <div class="acciones menor"><button data-abre="ajustes" data-ficha="controles" type="button">Controles</button><button data-abre="ajustes" data-ficha="conduccion" type="button">Ajustes</button><button data-abre="creditos" type="button">Datos y créditos</button></div>
+    <div class="acciones menor"><button data-abre="ajustes" data-ficha="controles" type="button">Controles</button><button data-abre="ajustes" data-ficha="conduccion" type="button">Ajustes</button><button data-abre="creditos" type="button">Datos y créditos</button><button class="baja" type="button" hidden></button></div>
   </div>
 </main>
 
@@ -51,7 +51,7 @@
   <div id="a-cuerpo">
     <div id="a-conduccion" role="tabpanel" aria-labelledby="f-conduccion"></div>
     <div id="a-electronica" role="tabpanel" aria-labelledby="f-electronica"><p id="e-como"></p></div>
-    <div id="a-controles" role="tabpanel" aria-labelledby="f-controles"><div id="c-disp" class="seg" role="radiogroup" aria-label="Dispositivo"></div><p class="c-estado" role="status"></p><p class="c-nota" role="status"></p><div class="c-lista"></div><div data-solo="b"></div><div data-solo="t"></div><button class="c-serie" type="button">Volver a los controles de serie</button><div class="c-espera" hidden><p role="status"></p><button class="c-quita" type="button">Dejar vacío</button><button class="c-cancela" type="button">Cancelar</button></div></div>
+    <div id="a-controles" role="tabpanel" aria-labelledby="f-controles"><div id="c-disp" class="seg" role="radiogroup" aria-label="Dispositivo"></div><p class="c-estado" role="status"></p><div data-solo="b" class="c-baja"><button class="baja" type="button" hidden></button></div><p class="c-nota" role="status"></p><div class="c-lista"></div><div data-solo="b"></div><div data-solo="t"></div><button class="c-serie" type="button">Volver a los controles de serie</button><div class="c-espera" hidden><p role="status"></p><button class="c-quita" type="button">Dejar vacío</button><button class="c-cancela" type="button">Cancelar</button></div></div>
     <div id="a-pantalla" role="tabpanel" aria-labelledby="f-pantalla"></div>
     <div id="a-sonido" role="tabpanel" aria-labelledby="f-sonido"></div>
   </div>
