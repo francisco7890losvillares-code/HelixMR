@@ -35,31 +35,39 @@ class Juego {
     av(76, 'Levantando el terreno'); await turno(); const img = {}; for (const k of ['asfalto', 'asfaltoN', 'tierra', 'tierraN', 'grava', 'gravaN', 'cerca', 'lejos', 'plantas']) img[k] = await imagen(k);
     const e = this.escena = new THREE.Scene(); crearCielo(e, this.r); this.sol = crearSol(e, this.cal, new THREE.Vector3(560, 0, 128), 760); this.esc = await crearEscenario(e, c, img, { ...this.cal, plantas: 1 });
     av(88, 'Preparando la moto'); await turno(); const A = leeModelo(await bytes('zx6r')), B = leeModelo(await bytes('piloto')); this.M = new Moto3D(ZX6R, A, B, { aniso: this.cal.aniso, sombra: true }); e.add(this.M.raiz);
-    this.F = new Moto3D(ZX6R, A, B, { fantasma: new THREE.MeshStandardMaterial({ color: 0x9fd2ff, emissive: 0x1d3a55, roughness: .5, alphaHash: true, opacity: .34 }) }); this.F.raiz.visible = false; e.add(this.F.raiz); this.mF = { q: [1, 0, 0, 0], p: [0, 0, 0], u: new Float64Array(11), delta: 0, zf: ZX6R.susp.del.estatico, th: 0, del: { giro: 0 }, tras: { giro: 0 }, gasEf: 0, frenoDelEf: 0, frenoTrasEf: 0, embrague: 1, ax: 0, cuerpo: [0, 0, 0], acople: 0, lean: 0, vel: 30 };
+    this.F = new Moto3D(ZX6R, A, B, { fantasma: new THREE.MeshStandardMaterial({ color: 0x9fd2ff, emissive: 0x1d3a55, roughness: .5, alphaHash: true, opacity: .52 }) }); this.F.raiz.visible = false; e.add(this.F.raiz); this.mF = { q: [1, 0, 0, 0], p: [0, 0, 0], u: new Float64Array(11), delta: 0, zf: ZX6R.susp.del.estatico, th: 0, del: { giro: 0 }, tras: { giro: 0 }, gasEf: 0, frenoDelEf: 0, frenoTrasEf: 0, embrague: 1, ax: 0, cuerpo: [0, 0, 0], acople: 0, lean: 0, vel: 30 };
     this.m = new Moto(ZX6R); this.A = new Asistente(c, this.m); this.auto = new Autopiloto(c, this.m, 0.97); this.choques = new Choques(c, this.esc.obstaculos); this.cams = new Camaras(c, this.esc.altura); try { this.cams.calma = matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { /* sin preferencia */ }
     this.par = new Particulas(e); this.marcas = new Marcas(e); this.linea = new Linea(e, c, this.A.guia); this.visera = new Visera(e); this.crono = new Crono(c.L, 'tandas-almeria-zx6r-1'); this.cronoDemo = new Crono(c.L, null); this.sonido = new Sonido();
     this.ctl = { gas: 0, frenoDel: 0, frenoTras: 0, lean: 0 }; this.pos = { s: 0, d: 0, i: 0 }; this.acu = 0; this.ms = 0; this.t = 0; this.estado = 'menu'; this.pausado = false; this.escala = 1; this.verHud = 0; this.pose = () => this._pose();
     this.entrada = new Entrada((a) => this.pulsa(a)); this.entrada.tactil($('#tactil')); for (const b of document.querySelectorAll('#t-botones [data-a]')) b.addEventListener('click', () => this.pulsa(b.dataset.a));
     this.hud = new Hud(c, ZX6R); this.aplica(); this.menu = new Menu(this); this.tamano(); this.parrilla();
-    av(95, 'Encendiendo el motor'); await turno(); this.dibuja(.016); await this.r.compileAsync?.(e, this.cams.cam).catch(() => { }); this.dibuja(.016);
+    await this.compila(av); this.dibuja(.016);
     addEventListener('resize', () => this.tamano()); document.addEventListener('visibilitychange', () => { if (document.hidden && this.estado === 'pista') this.pausa(); });
     addEventListener('pointerdown', (q) => { if (q.pointerType === 'touch' && this.estado === 'pista') this.tactil(true); }); addEventListener('keydown', () => { if (this.estado === 'pista' && this.entrada.modo === 'teclado') this.tactil(false); }); lienzo.addEventListener('click', () => { if (this.estado === 'demo' && this.tEst > 1) this.alMenu(); });
     lienzo.addEventListener('webglcontextlost', (q) => { q.preventDefault(); if (this.estado === 'pista') this.pausa(); }); this.menu.muestra(true);
   }
 
+  /** Prepara los programas gráficos antes de dibujar: a la vez y sin congelar la página, que en Windows tardan. */
+  async compila(av) {
+    av(90, 'Encendiendo el motor'); await turno(); let fin = false; const t0 = performance.now(), P = this.r.info.programs, espera = this.r.compileAsync(this.escena, this.cams.cam).catch(() => { }).then(() => { fin = true; });
+    while (!fin && performance.now() - t0 < 30000) { av(90 + 9 * P.filter(q => q.isReady()).length / Math.max(1, P.length), 'Encendiendo el motor'); await Promise.race([espera, new Promise(r => setTimeout(r, 80))]); }
+    this.compilados = P.length;
+  }
+
   // ------------------------------------------------------------------ opciones y tamaño
   aplica() {
-    const o = this.op, m = this.m, cal = calidad(o); m.ayudas = { abs: o.abs, tc: o.tc, caballito: o.caballito, limite: o.limite, auto: o.cambio === 'auto' }; this.opA = { guiado: o.direccion === 'guiada', asistida: o.direccion === 'asistida', frenada: o.frenada, abs: o.abs }; this.sonido.vol = o.volumen; $('#telemetria').hidden = !o.telemetria; $('#tactil').classList.toggle('manual', o.cambio === 'manual'); if (!this.opA.guiado) this.A.guia.desvio = 0;
+    const o = this.op, m = this.m, cal = calidad(this.apurado && o.calidad === 'auto' ? { calidad: 'baja' } : o); m.ayudas = { abs: o.abs, tc: o.tc, caballito: o.caballito, limite: o.limite, auto: o.cambio === 'auto' }; this.opA = { guiado: o.direccion === 'guiada', asistida: o.direccion === 'asistida', frenada: o.frenada, abs: o.abs }; this.sonido.vol = o.volumen; $('#telemetria').hidden = !o.telemetria; $('#tactil').classList.toggle('manual', o.cambio === 'manual'); if (!this.opA.guiado) this.A.guia.desvio = 0;
     if (cal.sombras !== this.cal.sombras) for (const [l, t] of [[this.sol.fija, cal.sombras > 1 ? 4096 : 2048], [this.sol.movil, cal.sombras > 1 ? 2048 : 1024]]) { l.shadow.mapSize.set(t, t); l.shadow.map?.dispose(); l.shadow.map = null; l.shadow.needsUpdate = true; }
     if (!this._pl || cal.plantas !== this.cal.plantas) { this._pl = true; this.esc.grupo.traverse(q => { if (q.userData.matas) q.count = Math.round(q.userData.matas * cal.plantas); }); this.sol.fija.shadow.needsUpdate = true; }
     if (cal.dpr !== this.cal.dpr || cal.escala !== this.cal.escala) this.escala = 1; this.cal = cal; if (this.menu) this.tamano();
   }
   tamano() { const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight), px = Math.min(devicePixelRatio || 1, this.cal.dpr) * this.cal.escala * this.escala; this.r.setPixelRatio(px); this.r.setSize(w, h, false); this.cams.cam.aspect = w / h; this.cams.cam.updateProjectionMatrix(); }
 
-  /** Resolución dinámica: baja si no se llega a unos 50 fps y vuelve a subir si sobra. */
+  /** Resolución dinámica: baja si no se llega a unos 50 fps y vuelve a subir si sobra. Si ni así, quita sombras finas y plantas. */
   mide(dt) {
-    if (this.op.calidad !== 'auto' || dt > .25 || this.pausado) return; this.nF = (this.nF ?? 0) + 1; this.sF = (this.sF ?? 0) + dt; if (this.nF < 45) return; const med = this.sF / this.nF; this.nF = this.sF = 0;
-    if (med > 1 / 49 && this.escala > .5) { this.techo = this.escala; this.escala = Math.max(.5, this.escala * (med > 1 / 32 ? .80 : .90)); this.bien = 0; this.tamano(); }
+    if (this.op.calidad !== 'auto' || dt > 1 || this.pausado) return; this.nF = (this.nF ?? 0) + 1; this.sF = (this.sF ?? 0) + dt; if (this.nF < 45 && (this.sF < 1 || this.nF < 6)) return; const med = this.sF / this.nF; this.nF = this.sF = 0;
+    if (med > 1 / 28 && this.escala <= .55 && !this.apurado) { this.apurado = true; this.aplica(); this.escala = .75; this.tamano(); return; }
+    if (med > 1 / 49 && this.escala > .5) { this.techo = this.escala; this.escala = Math.max(.5, this.escala * clamp(Math.sqrt(1 / 56 / med), .60, .92)); this.bien = 0; this.tamano(); }
     else if (med < 1 / 57 && this.escala < 1 && ++this.bien > (this.escala * 1.08 >= (this.techo ?? 2) ? 24 : 5)) { this.escala = Math.min(1, this.escala * 1.08); this.bien = 0; this.tamano(); }
   }
 
