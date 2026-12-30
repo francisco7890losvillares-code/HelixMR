@@ -1,0 +1,23 @@
+/** Jugador simulado con teclas (todo o nada) y reflejos humanos: comprueba que el juego se deja llevar. */
+import { readFileSync } from 'node:fs';
+import { Circuito } from '../src/pista/circuito.js'; import { Moto } from '../src/fisica/moto.js'; import { ZX6R } from '../src/motos/zx6r.js'; import { Asistente } from '../src/asistente.js'; import { cambioAutomatico } from '../src/fisica/cambio.js';
+const datos = JSON.parse(readFileSync(new URL('../datos/almeria.json', import.meta.url))), c = new Circuito(datos), modo = process.argv[2] ?? 'teclas', nivel = +(process.argv[3] ?? .85), semilla = +(process.argv[4] ?? 1), vueltas = +(process.argv[5] ?? 1);
+let r = semilla * 7919 + 13; const rnd = () => (r = (r * 48271) % 2147483647) / 2147483647;
+const m = new Moto(ZX6R), A = new Asistente(c, m), op = { guiado: modo === 'guiado', frenada: modo === 'guiado' || modo === 'unDedo', abs: true, asistida: modo !== 'libre' }; m.ayudas = { abs: true, tc: 2, caballito: true, limite: true, auto: true };
+const s0 = c.L - 60, f = c.indice(s0), p = c.punto(f, 0), i0 = f | 0; m.reset(p[0], p[1], p[2], Math.atan2(c.ty[i0], c.tx[i0]), 0, 1); A.reset();
+const ent = { giro: 0, analogico: false, gas: 0, freno: 0, tras: 0 }, ctl = { gas: 0, frenoDel: 0, frenoTras: 0, lean: 0 }, cola = []; let t = 0, tv = null, caidas = 0, fuera = 0, sAnt = s0, res = [], maxL = 0, teclas = 0, ga = 0, peor = 0;
+const guia = A.guia, n = c.n, ds = c.L / n; const esc = nivel / .9;
+while (t < 200 * vueltas && res.length < vueltas) {
+  if (Math.round(t * 1000) % 16 === 0) { // el jugador decide 60 veces por segundo, pero actúa con retraso
+    const V = m.vel, i = guia.o.i ?? i0, pie = m.punto(.65, 0, 0), ti = Math.max(.95, 7 / Math.max(4, V)), h = Math.hypot(m.u[0], m.u[1]) || 1, al = -9.81 * Math.tan(m.lean + .30 * m.leanRate), nx = -m.u[1] / h, ny = m.u[0] / h;
+    // dónde estará dentro de un segundo si mantiene la inclinación que lleva, y cuánto se va de la línea
+    const X = pie[0] + m.u[0] * ti + nx * al * ti * ti / 2, Y = pie[1] + m.u[1] * ti + ny * al * ti * ti / 2, e = (i + Math.round(V * ti / ds)) % n, lat = -(X - guia.X[e]) * guia.TY[e] + (Y - guia.Y[e]) * guia.TX[e], dif = Math.atan(2 * lat / (ti * ti) / 9.81);
+    const tecla = Math.abs(dif) < .07 + .03 * rnd() ? 0 : Math.sign(dif), vo = guia.v[(i + Math.round(V * .35 / ds)) % n] * esc, d = { giro: tecla, gas: V < vo - .4 ? 1 : 0, freno: V > vo + 1.2 ? 1 : 0 }; cola.push(d);
+    if (cola.length > 11) { const q = cola.shift(); if (q.giro !== ga) { teclas++; ga = q.giro; } if (modo === 'guiado') { ent.giro = 0; ent.gas = 1; ent.freno = 0; } else if (modo === 'unDedo') { ent.giro = q.giro; ent.gas = 1; ent.freno = 0; } else Object.assign(ent, q); }
+  }
+  if (Math.round(t * 1000) % 8 === 0) { A.paso(.008, ent, ctl, op); cambioAutomatico(m, .008); }
+  if (process.env.TRAZA) { const [a, b] = process.env.TRAZA.split(',').map(Number), q = guia.o.s; if ((q > a || a < 0) && q < b && Math.round(t * 1000) % 100 === 0) console.log(`s=${q.toFixed(0)} d=${guia.o.d.toFixed(1)} v=${(m.vel * 3.6).toFixed(0)}/${(guia.v[guia.o.i] * 3.6).toFixed(0)} lean=${(m.lean * 57.3).toFixed(0)} pide=${(ctl.lean * 57.3).toFixed(0)} ref=${(m.refLean * 57.3).toFixed(0)} tope=${(m.topeLean * 57.3).toFixed(0)} gas=${ctl.gas.toFixed(2)}/${m.gasEf.toFixed(2)} fre=${ctl.frenoDel.toFixed(2)} Fz=${m.del.Fz.toFixed(0)}/${m.tras.Fz.toFixed(0)} rho=${m.del.neu.rho.toFixed(2)}/${m.tras.neu.rho.toFixed(2)} suelo=${m.del.suelo.tipo}/${m.tras.suelo.tipo} T=${m.del.neu.T[1].toFixed(0)}/${m.tras.neu.T[1].toFixed(0)} giro=${ent.giro} linea=${c.traz[guia.o.i].toFixed(1)} libre=${(A.sigue() * 57.3).toFixed(0)}`); }
+  m.paso(.001, ctl, c.suelo); t += .001; maxL = Math.max(maxL, Math.abs(m.lean));
+  if (Math.round(t * 1000) % 10 === 0) { const o = guia.o, ad = Math.abs(o.d) - 6; if (ad > .3) fuera += .01; peor = Math.max(peor, ad); if (sAnt > c.L - 40 && o.s < 40) { if (tv !== null) { res.push(t - tv); } tv = t; } sAnt = o.s; if (m.caida) { console.log(`  caída (${m.motivo}) en s=${o.s.toFixed(0)} v=${(m.vel * 3.6).toFixed(0)} lean=${(m.lean * 57.3).toFixed(0)}`); caidas++; if (caidas > 4) break; const f = c.indice(o.s), k = f | 0, q = c.punto(f, c.traz[k]); m.reset(q[0], q[1], q[2], Math.atan2(c.ty[k], c.tx[k]), 14, 2); A.reset(); cola.length = 0; } }
+}
+const mm = (x) => `${Math.floor(x / 60)}:${(x % 60).toFixed(2).padStart(5, '0')}`; console.log(`${modo} nivel ${nivel} semilla ${semilla}: vueltas ${res.map(mm).join(' ')} · caídas ${caidas} · fuera ${fuera.toFixed(1)} s (máx ${peor.toFixed(1)} m) · inclinación máx ${(maxL * 57.3).toFixed(0)}° · pulsaciones ${teclas}`);

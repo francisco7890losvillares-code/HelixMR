@@ -7,7 +7,7 @@ const G = 9.81, clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 export class Autopiloto {
   /** nivel: 1 = ritmo rápido de tandas; menos = más tranquilo. */
   constructor(circuito, moto, nivel = 1) {
-    this.c = circuito; this.m = moto; this.nivel = nivel; this.o = {}; this.hint = -1; this.pide = 0;
+    this.c = circuito; this.m = moto; this.nivel = nivel; this.o = {}; this.hint = -1; this.pide = 0; this.desvio = 0;   // desvio: metros a la izquierda de la trazada
     this._linea(); this._perfil();
   }
 
@@ -39,7 +39,7 @@ export class Autopiloto {
     let t = 0; for (let i = 0; i < n; i++) t += h[i] / v[i]; this.tiempoIdeal = t;
   }
 
-  reset() { this.hint = -1; this.pide = 0; this.gas = 0; this.fre = 0; }
+  reset() { this.hint = -1; this.pide = 0; this.desvio = 0; this.gas = 0; this.fre = 0; }
 
   /** Decide los mandos. Rellena ctl { gas, frenoDel, frenoTras, lean }. */
   mandos(dt, ctl) {
@@ -48,7 +48,7 @@ export class Autopiloto {
     c.proyectar(px, py, this.o, this.hint); this.hint = this.o.i;
     let i = this.o.i; { let f = (px - X[i]) * TX[i] + (py - Y[i]) * TY[i]; for (let q = 0; q < 6 && f > h2(this.h[i]); q++) { i = (i + 1) % n; f = (px - X[i]) * TX[i] + (py - Y[i]) * TY[i]; } }
     // error lateral respecto a la trazada y rumbo, anticipados: la moto tarda en tumbar
-    const ds = c.L / n, ex = -(px - X[i]) * TY[i] + (py - Y[i]) * TX[i];
+    const ds = c.L / n, ex = -(px - X[i]) * TY[i] + (py - Y[i]) * TX[i] - this.desvio;
     const vx = m.u[0], vy = m.u[1], hh = 1 / Math.max(1, Math.hypot(vx, vy)), er = (-vx * TY[i] + vy * TX[i]) * hh;
     // La moto tarda ~0,5 s en obedecer: se predice dónde estará con lo ya pedido (predictor de
     // Smith) y se corrige el error que tendrá entonces, no el que tiene ahora.
