@@ -62,10 +62,10 @@ export class Moto3D {
   actualiza(m, dt, { mira = 0, extra = 0 } = {}) {
     const q = m.q, f = this.f; this.raiz.position.set(m.p[0] + m.u[0] * extra, m.p[2] + m.u[2] * extra, -(m.p[1] + m.u[1] * extra)); this.raiz.quaternion.set(q[1], q[3], -q[2], q[0]);
     if (extra > 0) { const w = V(m.u[3], m.u[5], -m.u[4]), a = w.length(); if (a > 1e-6) this.raiz.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(w.divideScalar(a), a * extra)); }
-    this.giro.quaternion.setFromAxisAngle(this.ejeDir, m.delta); this.desliza.position.copy(this.ejeDir).multiplyScalar(m.zf - f.susp.del.estatico); this.brazo.quaternion.setFromAxisAngle(V(0, 0, -1), m.th);
+    this.delta = m.delta; this.giro.quaternion.setFromAxisAngle(this.ejeDir, m.delta); this.desliza.position.copy(this.ejeDir).multiplyScalar(m.zf - f.susp.del.estatico); this.brazo.quaternion.setFromAxisAngle(V(0, 0, -1), m.th);
     const rot = (n, a) => this.piezas[n].quaternion.setFromAxisAngle(V(0, 0, -1), a), gd = m.del.giro + extra * m.u[9], gt = m.tras.giro + extra * m.u[10]; rot('ruedaDel', gd); rot('gomaDel', gd); rot('ruedaTras', gt); rot('gomaTras', gt);
     const eje = (n, l, a) => { const t = this.meta.punos[l][1], u = aT(t[1]).normalize(); this.piezas[n].quaternion.setFromAxisAngle(u, a); }, eje2 = (n, l, a) => this.piezas[n].quaternion.setFromAxisAngle(aT(this.meta.punos[l][1][2]).normalize(), a);
-    eje('punoDer', 1, -m.gasEf * .9); eje2('manetaDer', 1, .10 * Math.min(1, m.frenoDelEf * 1.3)); eje2('manetaIzq', 0, -.13 * (1 - (m.embrague ?? 1)));
+    eje('punoDer', 1, m.gasEf * .9); eje2('manetaDer', 1, -.10 * Math.min(1, m.frenoDelEf * 1.3)); eje2('manetaIzq', 0, .13 * (1 - (m.embrague ?? 1)));
     this.matFreno.emissiveIntensity = m.frenoDelEf + m.frenoTrasEf > .04 ? 5 : .55;
     const p = this.pose, k = 1 - Math.exp(-dt * 9), s = 1 - Math.exp(-dt * 5); p.dx += (m.cuerpo[0] - p.dx) * k; p.dy += (m.cuerpo[1] - p.dy) * k; p.dz += (m.cuerpo[2] - p.dz) * k; p.ac += (m.acople - p.ac) * k; p.fr += (clamp(-m.ax / 9, 0, 1) * (m.frenoDelEf > .05 ? 1 : 0) - p.fr) * s; p.lean += (m.lean - p.lean) * k; p.mira += (mira - p.mira) * s; this._t += dt;
     if (!this.suelto) this.posa(dt);
@@ -75,14 +75,14 @@ export class Moto3D {
   posa() {
     const p = this.pose, r = this.r, H = this.huesos, act = clamp(Math.abs(p.dy) / .105, 0, 1), sg = Math.sign(p.dy) || 1, ac = p.ac, fr = p.fr * (1 - ac), lp = V(), q1 = new THREE.Quaternion(), Y = V(0, 1, 0), X = V(1, 0, 0), Z = V(0, 0, 1);
     const Q = (cab, rol, gui) => new THREE.Quaternion().setFromAxisAngle(Z, gui).multiply(new THREE.Quaternion().setFromAxisAngle(X, rol)).multiply(new THREE.Quaternion().setFromAxisAngle(Y, cab)), g = Math.PI / 180, res = Math.sin(this._t * 1.7) * .4;
-    const pel = r.pelvis.clone().add(V(-.055 * ac + .035 * fr + p.dx * .25, p.dy * 1.30, -.004 * ac - .018 * act)), rol = -p.dy * 1.35, gui = p.dy * 1.5;
-    const q0 = Q((12 * ac - 13 * fr) * g, rol * .75, gui * .9), qL = Q((21 * ac - 17 * fr + res) * g, rol * 1.2, gui * .8), qT = Q((17 * ac - 15 * fr + 4 * act + res) * g, rol * 1.7, gui * .5);
+    const pel = r.pelvis.clone().add(V(-.085 * ac + .035 * fr + p.dx * .25, p.dy * 1.22, -.010 * ac - .018 * act)), rol = -p.dy * 1.35, gui = p.dy * 1.5;
+    const q0 = Q((19 * ac - 13 * fr) * g, rol * .75, gui * .9), qL = Q((33 * ac - 17 * fr + res) * g, rol * 1.2, gui * .8), qT = Q((31 * ac - 15 * fr + 4 * act + res) * g, rol * 1.7, gui * .5);
     const paso = (a, b, q) => b.clone().sub(a).applyQuaternion(q), lum = pel.clone().add(paso(r.pelvis, r.lumbar, q0)), tor = lum.clone().add(paso(r.lumbar, r.torax, qL)), cue = tor.clone().add(paso(r.torax, r.cuello, qT));
     const J = [pel, lum, tor, cue], RQ = [q0, qL, qT]; const lean = p.lean;
     // cabeza: mira a la salida de la curva y compensa parte de la inclinación
-    const qC = new THREE.Quaternion().setFromAxisAngle(Z, p.mira).multiply(new THREE.Quaternion().setFromAxisAngle(X, clamp(-lean * .42, -.42, .42))).multiply(new THREE.Quaternion().setFromAxisAngle(Y, (3 * ac - 2 * fr - 7 * act * 0) * g)); RQ.push(qC); const cab = cue.clone().add(r.cabeza.clone().sub(r.cuello).add(V(.030 * ac, 0, -.022 * ac)).applyQuaternion(qC)); this.pCab = cab; this.qCab = qC;
+    const qC = new THREE.Quaternion().setFromAxisAngle(Z, p.mira).multiply(new THREE.Quaternion().setFromAxisAngle(X, clamp(-lean * .42, -.42, .42))).multiply(new THREE.Quaternion().setFromAxisAngle(Y, (3 * ac - 2 * fr - 7 * act * 0) * g)); RQ.push(qC); const cab = cue.clone().add(r.cabeza.clone().sub(r.cuello).add(V(.034 * ac, 0, .006 * ac)).applyQuaternion(qC)); this.pCab = cab; this.qCab = qC;
     // dirección: las manos siguen al manillar
-    const ed = V(...this.meta.ejeDir), pd = V(...this.meta.pivDir), qD = new THREE.Quaternion().setFromAxisAngle(ed, 2 * Math.atan2(this.giro.quaternion.dot(new THREE.Quaternion(this.ejeDir.x, this.ejeDir.y, this.ejeDir.z, 0)), this.giro.quaternion.w)), sobre = (v) => v.clone().sub(pd).applyQuaternion(qD).add(pd), la = this.pm.largos;
+    const ed = V(...this.meta.ejeDir), pd = V(...this.meta.pivDir), qD = new THREE.Quaternion().setFromAxisAngle(ed, this.delta ?? 0), sobre = (v) => v.clone().sub(pd).applyQuaternion(qD).add(pd), la = this.pm.largos;
     for (const l of [0, 1]) {
       const s = l ? -1 : 1, hom = tor.clone().add(paso(r.torax, r.hombro[l], qT)), mu = sobre(r.muneca[l]), d = mu.clone().sub(hom), D = d.length(), mx = (la[0] + la[1]) * .985; if (D > mx) hom.addScaledVector(d, (D - mx) / D);
       const fuera = act * (s === sg ? 1 : 0), polo = V(-.2 - .1 * ac, s * (1 + .2 * fuera), -.35 - .55 * ac - .45 * fuera), co = codo2(hom, mu, la[0], la[1], polo); J.push(hom, co, mu); RQ.push(marco(r.hombro[l], r.codo[l], r.muneca[l], hom, co, mu, 0), marco(r.hombro[l], r.codo[l], r.muneca[l], hom, co, mu, 1), qD);

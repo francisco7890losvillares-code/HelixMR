@@ -167,7 +167,7 @@ def esfera_ov(c, n, alto, r, col, mat): B = base(n, (1, 0, 0)); m = esfera((0, 0
 
 def botas():
     M = malla_sdf(bota, V(.34, .13, .355), V(.80, .36, .66), .0056, 7000, '#141517', CUERO); suela = norm(V(.045, 0, 1)); zs = lambda P: (P - V(.545, 0, .3672)) @ suela; M = corta(M, lambda P: .0125 - zs(P), '#08090a', GOMA)
-    t = lambda P: (P - RODILLA) @ norm(TOBILLO - RODILLA) / L_PIERNA; M = corta(M, lambda P: np.minimum(.60 - t(P), P[:, 2] - .47), VERDE); M = corta(M, lambda P: np.minimum.reduce([.625 - t(P), t(P) - .605, P[:, 2] - .47]), BLANCO); M = corta(M, lambda P: np.minimum.reduce([P[:, 0] - .575 - .8 * (P[:, 2] - .40), zs(P) - .0135]), GRIS, PLASTICO)
+    t = lambda P: (P - RODILLA) @ norm(TOBILLO - RODILLA) / L_PIERNA; M = corta(M, lambda P: np.minimum(.628 - t(P), P[:, 2] - .47), BLANCO); M = corta(M, lambda P: np.minimum(.605 - t(P), P[:, 2] - .47), VERDE); M = corta(M, lambda P: np.minimum.reduce([P[:, 0] - .575 - .8 * (P[:, 2] - .40), zs(P) - .0135]), GRIS, PLASTICO)
     M = corta(M, lambda P: np.minimum.reduce([.0015 - np.abs(t(P) - .80) * .42, P[:, 2] - .47]), '#050506', TELA)
     return M.doble()
 
