@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Tandas de motos</title>
+<meta name="claude:search" content="Videojuego de motos en 3D para el navegador: se pilota una Kawasaki Ninja ZX-6R en el Circuito de Almería. Física de neumáticos y suspensiones con transferencia de pesos, cámaras de tercera persona, casco y manillar, cronómetro, fantasma, telemetría y ayudas. Se juega con teclado, mando o pantalla táctil. Simulador de motociclismo, juego de carreras, tandas en circuito.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0c0f0c">
+<style>/*ESTILO*/</style>
+</head>
+<body>
+<canvas id="lienzo" aria-label="Vista del juego"></canvas>
+
+<div id="hud" hidden>
+  <div id="tiempos"><p id="t-vuelta">Vuelta de salida</p><p class="num" id="t-actual">Salida</p><p id="t-sectores"><i></i><i></i><i></i></p><p class="dos"><span>Mejor</span><b class="num" id="t-mejor">sin tiempo</b><em class="num" id="t-dif"></em></p><p class="dos"><span>Última</span><b class="num" id="t-ultima">sin tiempo</b></p></div>
+  <div id="plano"><canvas id="mapa"></canvas><p id="prox-curva"></p></div>
+  <canvas id="telemetria"></canvas><canvas id="inclinometro"></canvas><canvas id="cuadrante"></canvas>
+  <p id="aviso" role="status"></p><p id="pista"></p>
+</div>
+
+<div id="tactil" hidden>
+  <div id="t-manillar"><div id="t-base"><span>◂</span><div id="t-pomo"></div><span>▸</span></div></div>
+  <button id="t-freno" type="button">Freno</button><button id="t-gas" type="button">Gas</button>
+  <div id="t-botones"><button type="button" data-a="pausa">Pausa</button><button type="button" data-a="camara">Cámara</button><button type="button" data-a="recolocar">Volver a pista</button><button type="button" data-a="bajar" class="marcha">−</button><button type="button" data-a="subir" class="marcha">+</button></div>
+</div>
+
+<main id="menu" class="panel" hidden>
+  <div class="dentro">
+    <h1>Tandas</h1>
+    <section><h2 id="l-moto">Moto</h2><div id="motos" class="fila" role="radiogroup" aria-labelledby="l-moto"></div><p id="ficha"></p></section>
+    <section class="circuito"><div><h2 id="l-circ">Circuito</h2><p class="gordo">Circuito de Almería</p><p id="f-circ"></p></div><svg id="trazado" viewBox="0 0 200 150" aria-hidden="true"></svg></section>
+    <section><h2 id="l-nivel">Nivel</h2><div id="niveles" class="seg" role="radiogroup" aria-labelledby="l-nivel"></div><p id="t-nivel"></p></section>
+    <section><h2 id="l-cam">Cámara</h2><div id="cams" class="seg" role="radiogroup" aria-labelledby="l-cam"></div></section>
+    <div class="acciones primaria"><button id="salir-pista" class="principal" type="button">Salir a pista</button><button id="ver-demo" type="button">Ver una vuelta</button></div>
+    <div class="acciones menor"><button data-abre="controles" type="button">Controles</button><button data-abre="ajustes" type="button">Ajustes</button><button data-abre="creditos" type="button">Datos y créditos</button></div>
+  </div>
+</main>
+
+<dialog id="pausa"><h2>En pausa</h2><div class="lista"><button id="seguir" class="principal" type="button">Seguir</button><button id="p-recolocar" type="button">Volver a la pista</button><button id="p-reiniciar" type="button">Empezar de nuevo</button><button data-abre="ajustes" type="button">Ajustes</button><button data-abre="controles" type="button">Controles</button><button id="p-completa" type="button">Pantalla completa</button><button id="p-menu" type="button">Salir al menú</button></div></dialog>
+
+<dialog id="ajustes"><h2>Ajustes</h2><div id="lista-ajustes"></div><button class="cierra principal" type="button">Hecho</button></dialog>
+
+<dialog id="controles"><h2>Controles</h2>
+  <div class="tabla"><table><thead><tr><th></th><th>Teclado</th><th>Mando</th></tr></thead><tbody>
+  <tr><th>Gas</th><td><kbd>↑</kbd> o <kbd>W</kbd></td><td>Gatillo derecho</td></tr>
+  <tr><th>Frenar</th><td><kbd>↓</kbd> o <kbd>S</kbd></td><td>Gatillo izquierdo</td></tr>
+  <tr><th>Freno trasero</th><td><kbd>Espacio</kbd></td><td>B</td></tr>
+  <tr><th>Inclinar</th><td><kbd>←</kbd> <kbd>→</kbd> o <kbd>A</kbd> <kbd>D</kbd></td><td>Stick izquierdo</td></tr>
+  <tr><th>Subir y bajar marcha</th><td><kbd>E</kbd> y <kbd>Q</kbd></td><td>A y X</td></tr>
+  <tr><th>Cambiar de cámara</th><td><kbd>C</kbd> o <kbd>1</kbd> a <kbd>4</kbd></td><td>Y</td></tr>
+  <tr><th>Mirar atrás</th><td><kbd>B</kbd></td><td>Pulsar un stick</td></tr>
+  <tr><th>Volver a la pista</th><td><kbd>R</kbd></td><td>Select</td></tr>
+  <tr><th>Línea de trazada</th><td><kbd>L</kbd></td><td>Cruceta arriba</td></tr>
+  <tr><th>Telemetría</th><td><kbd>T</kbd></td><td>Cruceta abajo</td></tr>
+  <tr><th>Quitar el marcador</th><td><kbd>H</kbd></td><td></td></tr>
+  <tr><th>Silencio</th><td><kbd>M</kbd></td><td></td></tr>
+  <tr><th>Pausa</th><td><kbd>Esc</kbd></td><td>Start</td></tr></tbody></table></div>
+  <p>En pantalla táctil, arrastra con el pulgar izquierdo para inclinar y pisa los pedales con el derecho. Si deslizas el dedo hacia abajo sobre un pedal, lo aflojas.</p>
+  <button class="cierra principal" type="button">Hecho</button></dialog>
+
+<dialog id="creditos"><h2>Datos y créditos</h2><p id="atribucion"></p><p>Letra: Saira Condensed, de Omnibus-Type, con licencia OFL. Motor gráfico: three.js, con licencia MIT.</p><p>Proyecto de aficionado, sin relación con Kawasaki ni con el Circuito de Almería. La moto, el piloto y el entorno están modelados para este juego; los anunciantes del muro son inventados. La ficha usa datos de catálogo, y lo que el fabricante no publica (inercias, muelles, agarre de la goma) está estimado.</p><button class="cierra principal" type="button">Hecho</button></dialog>
+
+<div id="fundido"></div>
+
+<div id="carga"><div><h1>Tandas</h1><p>Kawasaki ZX-6R en el Circuito de Almería</p><div id="barra"><i></i></div><p id="t-carga">Cargando</p></div></div>
+<script>function avance(p, t) { var b = document.querySelector('#barra i'), q = document.getElementById('t-carga'); if (b) b.style.width = p + '%'; if (q) q.textContent = t || 'Cargando ' + Math.round(p) + ' %'; }</script>
+<!--DATOS-->
+<script>/*JUEGO*/</script>
+</body>
+</html>

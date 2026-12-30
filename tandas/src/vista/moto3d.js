@@ -1,6 +1,6 @@
 /** Moto y piloto en 3D: traduce el estado de la física a la posición de cada pieza y de cada hueso. */
 import * as THREE from 'three';
-import { leeModelo, parcheVertices } from './modelos.js';
+import { parcheVertices } from './modelos.js';
 import { lienzoTextura } from './nucleo.js';
 
 const aT = (p, o = new THREE.Vector3()) => o.set(p[0], p[2], -p[1]);              // diseño → three
@@ -35,27 +35,35 @@ export class Cuadro {
 const luzEm = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance *= diffuseColor.rgb; diffuseColor.rgb *= .2;'); };
 
 export class Moto3D {
-  constructor(ficha, binMoto, binPiloto, { aniso = 8, sombra = true } = {}) {
-    this.f = ficha; const A = leeModelo(binMoto), B = leeModelo(binPiloto); this.meta = A.meta; this.pm = B.meta;
+  /** A y B: modelos de la moto y del piloto ya leídos (leeModelo). fantasma = silueta sin sombras ni detalles. */
+  constructor(ficha, A, B, { aniso = 8, sombra = true, fantasma = null } = {}) {
+    this.f = ficha; this.meta = A.meta; this.pm = B.meta; if (fantasma) sombra = false;
     const G = () => new THREE.Group(), ref = [0.65, 0, 0.60]; this.raiz = G(); this.chasis = G(); this.raiz.add(this.chasis); aT(ref, this.chasis.position).negate();
     const nudo = (padre, piv, mundo) => { const g = G(); aT(piv, g.position); if (mundo) g.position.sub(mundo); padre.add(g); return g; };
     this.giro = nudo(this.chasis, A.meta.pivDir); this.brazo = nudo(this.chasis, A.meta.pivBasc); this.desliza = G(); this.giro.add(this.desliza); const O = { giro: aT(A.meta.pivDir), brazo: aT(A.meta.pivBasc), desliza: aT(A.meta.pivDir) };
     this.ejeDir = aT(A.meta.ejeDir).normalize();
-    const com = { roughness: 1, metalness: 1, side: THREE.DoubleSide }; this.mat = parcheVertices(new THREE.MeshPhysicalMaterial({ ...com, clearcoat: 1, clearcoatRoughness: .045 }));
-    const [mg, rg] = texturaGoma(aniso), luz = parcheVertices(new THREE.MeshStandardMaterial({ ...com, emissive: 0xffffff, emissiveIntensity: 2.2 }), luzEm); this.matFreno = parcheVertices(new THREE.MeshStandardMaterial({ ...com, emissive: 0xffffff, emissiveIntensity: .7 }), luzEm);
-    this.cuadro = new Cuadro(ficha); const mats = { opaco: this.mat, goma: new THREE.MeshStandardMaterial({ map: mg, roughnessMap: rg, roughness: .92, metalness: 0 }), luz, cristal: new THREE.MeshPhysicalMaterial({ color: 0x14181b, roughness: .03, metalness: 0, transparent: true, opacity: .26, side: THREE.DoubleSide, depthWrite: false, envMapIntensity: 1.15 }), pantalla: new THREE.MeshStandardMaterial({ color: 0x050607, roughness: .22, emissive: 0xffffff, emissiveMap: this.cuadro.t, emissiveIntensity: 1.25 }) };
+    let mats; const com = { roughness: 1, metalness: 1, side: THREE.DoubleSide };
+    this.uDentro = { value: 0 }; if (fantasma) { this.mat = this.matPiel = this.matFreno = fantasma; mats = { goma: fantasma, luz: fantasma }; } else {
+      this.mat = parcheVertices(new THREE.MeshPhysicalMaterial({ ...com, clearcoat: 1, clearcoatRoughness: .045 })); const [mg, rg] = texturaGoma(aniso), luz = parcheVertices(new THREE.MeshStandardMaterial({ ...com, emissive: 0xffffff, emissiveIntensity: 2.2 }), luzEm); this.matFreno = parcheVertices(new THREE.MeshStandardMaterial({ ...com, emissive: 0xffffff, emissiveIntensity: .7 }), luzEm); this.cuadro = new Cuadro(ficha);
+      // el mono tiene su propio material: visto desde dentro del casco o del manillar se quita el tronco (no su sombra)
+      this.matPiel = parcheVertices(new THREE.MeshPhysicalMaterial({ ...com, clearcoat: 1, clearcoatRoughness: .045 }), (s) => {
+        s.uniforms.uDentro = this.uDentro; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vTronco, vBrazo;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvTronco = dot( skinWeight, vec4( lessThan( skinIndex, vec4( 3.5 ) ) ) ); vBrazo = dot( skinWeight, vec4( lessThan( abs( skinIndex - 4. ), vec4( .5 ) ) ) + vec4( lessThan( abs( skinIndex - 10. ), vec4( .5 ) ) ) );');
+        s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uDentro; varying float vTronco, vBrazo;').replace('#include <clipping_planes_fragment>', 'if ( uDentro > .5 && vTronco + ( uDentro > 1.5 ? vBrazo : 0. ) > .30 ) discard;\n#include <clipping_planes_fragment>');
+      }); this.matPiel.customProgramCacheKey = () => 'piel';
+      mats = { goma: new THREE.MeshStandardMaterial({ map: mg, roughnessMap: rg, roughness: .92, metalness: 0 }), luz, cristal: new THREE.MeshPhysicalMaterial({ color: 0x14181b, roughness: .03, metalness: 0, transparent: true, opacity: .26, side: THREE.DoubleSide, depthWrite: false, envMapIntensity: 1.15 }), pantalla: new THREE.MeshStandardMaterial({ color: 0x050607, roughness: .22, emissive: 0xffffff, emissiveMap: this.cuadro.t, emissiveIntensity: 1.25 }) };
+    }
     this.piezas = {}; const pon = (nombre, n, padre, mat, cero) => { const m = new THREE.Mesh(n.geo, mat); aT(n.pivote, m.position); if (cero) m.position.sub(cero); m.castShadow = sombra && !['cristal', 'pantalla', 'luz'].includes(n.grupo) && !/puno|maneta|cuadro/.test(nombre); m.receiveShadow = n.grupo !== 'cristal'; if (m.castShadow) m.layers.enable(2); m.frustumCulled = false; padre.add(m); this.piezas[nombre] = m; return m; };
-    for (const k in A.nodos) { const n = A.nodos[k], padre = n.padre ? this[n.padre] : this.chasis; pon(k, n, padre, k === 'pilotoLed' ? this.matFreno : mats[n.grupo] ?? this.mat, n.padre ? O[n.padre] : null); } this.piezas.cristales.renderOrder = 5;
+    for (const k in A.nodos) { const n = A.nodos[k]; if (fantasma && /cristales|pantalla|cuadro|motor|chasis|maneta|cadena/.test(k)) continue; const padre = n.padre ? this[n.padre] : this.chasis; pon(k, n, padre, k === 'pilotoLed' ? this.matFreno : mats[n.grupo] ?? this.mat, n.padre ? O[n.padre] : null); } if (this.piezas.cristales) this.piezas.cristales.renderOrder = 5;
 
     // --- piloto: esqueleto plano (cada hueso se coloca directamente en coordenadas de la moto)
-    this.piloto = G(); this.chasis.add(this.piloto); const P = this.pm, n = B.nodos.piloto, g = n.geo, X = g.userData.extra, nv = X.length / 8, si = new Uint8Array(nv * 4), sw = new Uint8Array(nv * 4); for (let i = 0; i < nv; i++) for (let j = 0; j < 4; j++) { si[i * 4 + j] = X[i * 8 + j]; sw[i * 4 + j] = X[i * 8 + 4 + j]; }
-    g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4, true)); delete g.userData.extra;
+    this.piloto = G(); this.chasis.add(this.piloto); const P = this.pm, n = B.nodos.piloto, g = n.geo, X = g.userData.extra; if (X) { const nv = X.length / 8, si = new Uint8Array(nv * 4), sw = new Uint8Array(nv * 4); for (let i = 0; i < nv; i++) for (let j = 0; j < 4; j++) { si[i * 4 + j] = X[i * 8 + j]; sw[i * 4 + j] = X[i * 8 + 4 + j]; }
+    g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4, true)); delete g.userData.extra; }
     const v = (p) => V(...p), L = (k) => [v(P[k][0]), v(P[k][1])]; this.r = { pelvis: v(P.pelvis), lumbar: v(P.lumbar), torax: v(P.torax), cuello: v(P.cuello), cabeza: v(P.cabeza), cadera: L('cadera'), rodilla: L('rodilla'), tobillo: L('tobillo'), hombro: L('hombro'), codo: L('codo'), muneca: L('muneca'), planta: L('planta') };
     const r = this.r, reposo = [r.pelvis, r.lumbar, r.torax, r.cuello]; for (const l of [0, 1]) reposo.push(r.hombro[l], r.codo[l], r.muneca[l], r.cadera[l], r.rodilla[l], r.tobillo[l]);
     this.reposo = reposo; this.huesos = reposo.map(() => { const b = new THREE.Bone(); b.matrixAutoUpdate = false; b.matrixWorldAutoUpdate = false; return b; }); this.esq = new THREE.Skeleton(this.huesos, reposo.map(p => new THREE.Matrix4().makeTranslation(-p.x, -p.z, p.y)));
-    const m = new THREE.SkinnedMesh(g, this.mat); m.bindMode = THREE.DetachedBindMode; m.bind(this.esq, new THREE.Matrix4()); m.castShadow = sombra; m.receiveShadow = true; m.layers.enable(2); m.frustumCulled = false; this.piloto.add(m); this.piel = m;
+    const m = new THREE.SkinnedMesh(g, this.matPiel); m.bindMode = THREE.DetachedBindMode; m.bind(this.esq, new THREE.Matrix4()); m.castShadow = sombra; m.receiveShadow = true; m.layers.enable(2); m.frustumCulled = false; this.piloto.add(m); this.piel = m;
     this.cabeza = G(); this.piloto.add(this.cabeza); this.casco = pon('casco', { ...B.nodos.casco, pivote: [0, 0, 0] }, this.cabeza, this.mat); pon('visera', { ...B.nodos.visera, pivote: [0, 0, 0] }, this.cabeza, this.mat);
-    this.R = Array.from({ length: 16 }, () => new THREE.Matrix4()); this.pose = { mira: 0, alza: 0, dy: 0, dx: 0, dz: 0, ac: 0, fr: 0, lean: 0 }; this.suelto = null; this._t = 0; this.posa(0);
+    this.R = Array.from({ length: 16 }, () => new THREE.Matrix4()); this.pose = { mira: 0, alza: 0, dy: 0, dx: 0, dz: 0, ac: 0, fr: 0, lean: 0, base: .12, pie: 1 }; this.suelto = null; this._t = 0; this.posa(0);
   }
 
   /** Coloca todo según el estado físico. mira = giro de la cabeza hacia la curva (rad, + izquierda). */
@@ -64,16 +72,16 @@ export class Moto3D {
     if (extra > 0) { const w = V(m.u[3], m.u[5], -m.u[4]), a = w.length(); if (a > 1e-6) this.raiz.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(w.divideScalar(a), a * extra)); }
     this.delta = m.delta; this.giro.quaternion.setFromAxisAngle(this.ejeDir, m.delta); this.desliza.position.copy(this.ejeDir).multiplyScalar(m.zf - f.susp.del.estatico); this.brazo.quaternion.setFromAxisAngle(V(0, 0, -1), m.th);
     const rot = (n, a) => this.piezas[n].quaternion.setFromAxisAngle(V(0, 0, -1), a), gd = m.del.giro + extra * m.u[9], gt = m.tras.giro + extra * m.u[10]; rot('ruedaDel', gd); rot('gomaDel', gd); rot('ruedaTras', gt); rot('gomaTras', gt);
-    const eje = (n, l, a) => { const t = this.meta.punos[l][1], u = aT(t[1]).normalize(); this.piezas[n].quaternion.setFromAxisAngle(u, a); }, eje2 = (n, l, a) => this.piezas[n].quaternion.setFromAxisAngle(aT(this.meta.punos[l][1][2]).normalize(), a);
+    const eje = (n, l, a) => { const t = this.meta.punos[l][1], u = aT(t[1]).normalize(); this.piezas[n]?.quaternion.setFromAxisAngle(u, a); }, eje2 = (n, l, a) => this.piezas[n]?.quaternion.setFromAxisAngle(aT(this.meta.punos[l][1][2]).normalize(), a);
     eje('punoDer', 1, m.gasEf * .9); eje2('manetaDer', 1, -.10 * Math.min(1, m.frenoDelEf * 1.3)); eje2('manetaIzq', 0, .13 * (1 - (m.embrague ?? 1)));
-    this.matFreno.emissiveIntensity = m.frenoDelEf + m.frenoTrasEf > .04 ? 5 : .55;
-    const p = this.pose, k = 1 - Math.exp(-dt * 9), s = 1 - Math.exp(-dt * 5); p.dx += (m.cuerpo[0] - p.dx) * k; p.dy += (m.cuerpo[1] - p.dy) * k; p.dz += (m.cuerpo[2] - p.dz) * k; p.ac += (m.acople - p.ac) * k; p.fr += (clamp(-m.ax / 9, 0, 1) * (m.frenoDelEf > .05 ? 1 : 0) - p.fr) * s; p.lean += (m.lean - p.lean) * k; p.mira += (mira - p.mira) * s; this._t += dt;
+    if (this.cuadro) this.matFreno.emissiveIntensity = m.frenoDelEf + m.frenoTrasEf > .04 ? 5 : .55;
+    const p = this.pose, k = 1 - Math.exp(-dt * 9), s = 1 - Math.exp(-dt * 5); p.dx += (m.cuerpo[0] - p.dx) * k; p.dy += (m.cuerpo[1] - p.dy) * k; p.dz += (m.cuerpo[2] - p.dz) * k; p.ac += (m.acople - p.ac) * k; p.fr += (clamp(-m.ax / 9, 0, 1) * (m.frenoDelEf > .05 ? 1 : 0) - p.fr) * s; p.lean += (m.lean - p.lean) * k; const vm = Math.abs(m.vel ?? 0), quieta = vm < 1.5 && !m.caida ? 1 : 0; p.base += ((quieta ? .12 : .38) - p.base) * (1 - Math.exp(-dt * 2.5)); p.pie += (quieta - p.pie) * (1 - Math.exp(-dt * (quieta ? 5 : 3))); p.mira += (mira - p.mira) * s; this._t += dt;
     if (!this.suelto) this.posa(dt);
   }
 
   /** Postura del piloto sobre la moto: tronco por ángulos, brazos y piernas por cinemática inversa. */
   posa() {
-    const p = this.pose, r = this.r, H = this.huesos, act = clamp(Math.abs(p.dy) / .105, 0, 1), sg = Math.sign(p.dy) || 1, ac = p.ac, fr = p.fr * (1 - ac), lp = V(), q1 = new THREE.Quaternion(), Y = V(0, 1, 0), X = V(1, 0, 0), Z = V(0, 0, 1);
+    const p = this.pose, r = this.r, H = this.huesos, act = clamp(Math.abs(p.dy) / .105, 0, 1), sg = Math.sign(p.dy) || 1, fr0 = p.fr * (1 - p.ac), ac = this.ac = Math.max(p.ac, p.base * (1 - .8 * fr0)), fr = fr0, pie = p.pie * p.pie * (3 - 2 * p.pie), lp = V(), q1 = new THREE.Quaternion(), Y = V(0, 1, 0), X = V(1, 0, 0), Z = V(0, 0, 1);
     const Q = (cab, rol, gui) => new THREE.Quaternion().setFromAxisAngle(Z, gui).multiply(new THREE.Quaternion().setFromAxisAngle(X, rol)).multiply(new THREE.Quaternion().setFromAxisAngle(Y, cab)), g = Math.PI / 180, res = Math.sin(this._t * 1.7) * .4;
     const pel = r.pelvis.clone().add(V(-.085 * ac + .035 * fr + p.dx * .25, p.dy * 1.22, -.010 * ac - .018 * act)), rol = -p.dy * 1.35, gui = p.dy * 1.5;
     const q0 = Q((19 * ac - 13 * fr) * g, rol * .75, gui * .9), qL = Q((33 * ac - 17 * fr + res) * g, rol * 1.2, gui * .8), qT = Q((31 * ac - 15 * fr + 4 * act + res) * g, rol * 1.7, gui * .5);
@@ -86,7 +94,7 @@ export class Moto3D {
     for (const l of [0, 1]) {
       const s = l ? -1 : 1, hom = tor.clone().add(paso(r.torax, r.hombro[l], qT)), mu = sobre(r.muneca[l]), d = mu.clone().sub(hom), D = d.length(), mx = (la[0] + la[1]) * .985; if (D > mx) hom.addScaledVector(d, (D - mx) / D);
       const fuera = act * (s === sg ? 1 : 0), polo = V(-.2 - .1 * ac, s * (1 + .2 * fuera), -.35 - .55 * ac - .45 * fuera), co = codo2(hom, mu, la[0], la[1], polo); J.push(hom, co, mu); RQ.push(marco(r.hombro[l], r.codo[l], r.muneca[l], hom, co, mu, 0), marco(r.hombro[l], r.codo[l], r.muneca[l], hom, co, mu, 1), qD);
-      const cad = pel.clone().add(paso(r.pelvis, r.cadera[l], q0)), to = r.tobillo[l].clone().add(V(-.004, s * .012 * fuera, .012 * fuera)), pr = V(1 - .35 * fuera, s * (.10 + 1.15 * fuera), .10 - .15 * fuera), ro = codo2(cad, to, la[2], la[3], pr); J.push(cad, ro, to); RQ.push(marco(r.cadera[l], r.rodilla[l], r.tobillo[l], cad, ro, to, 0), marco(r.cadera[l], r.rodilla[l], r.tobillo[l], cad, ro, to, 1), new THREE.Quaternion().setFromAxisAngle(Z, s * .16 * fuera));
+      const cad = pel.clone().add(paso(r.pelvis, r.cadera[l], q0)), to = r.tobillo[l].clone().add(V(-.004, s * .012 * fuera, .012 * fuera)), pr = V(1 - .35 * fuera, s * (.10 + 1.15 * fuera), .10 - .15 * fuera), ap = l ? 0 : pie; if (ap > 0) { to.lerp(V(.44, .335, .098 + .10 * Math.sin(ap * Math.PI)), ap); pr.lerp(V(1, .30, .1), ap); } const ro = codo2(cad, to, la[2], la[3], pr); J.push(cad, ro, to); RQ.push(marco(r.cadera[l], r.rodilla[l], r.tobillo[l], cad, ro, to, 0), marco(r.cadera[l], r.rodilla[l], r.tobillo[l], cad, ro, to, 1), new THREE.Quaternion().setFromAxisAngle(Z, s * .16 * fuera + .22 * ap).multiply(new THREE.Quaternion().setFromAxisAngle(Y, -.42 * ap)));
     }
     this.escribe(J, RQ, cab, qC);
   }
@@ -94,6 +102,9 @@ export class Moto3D {
   escribe(J, RQ, cab, qC) {
     const u = V(1, 1, 1), p = V(), q = new THREE.Quaternion(); J.forEach((j, i) => { p.set(j.x, j.z, -j.y); q.set(RQ[i].x, RQ[i].z, -RQ[i].y, RQ[i].w); this.huesos[i].matrixWorld.compose(p, q, u); }); this.cabeza.position.set(cab.x, cab.z, -cab.y); this.cabeza.quaternion.set(qC.x, qC.z, -qC.y, qC.w); this.J = J;
   }
+
+  /** Oculta a la cámara (no a la sombra) lo que estorba al mirar desde dentro: 1 = casco y tronco; 2 = también los brazos. */
+  sinCasco(si) { this.uDentro.value = si; for (const k of ['casco', 'visera']) this.piezas[k].layers[si ? 'disable' : 'enable'](0); }
 
   /** El piloto sale despedido: cuerpo que rueda y resbala por el suelo. */
   suelta(m, escena) {

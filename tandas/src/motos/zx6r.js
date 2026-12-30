@@ -18,7 +18,7 @@ export const ZX6R = {
   potenciaCV: 130,
   parNm: 70.8,
   pesoKg: 196,
-  descripcion: 'Supersport de 636 cc. Ágil, dócil a medio régimen y con carácter arriba.',
+  descripcion: 'Supersport de cuatro cilindros: ágil, dócil a medio régimen y con carácter arriba.',
 
   // --- Geometría ---
   batalla: 1.400,

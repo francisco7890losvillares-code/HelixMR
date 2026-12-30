@@ -1,0 +1,78 @@
+*{box-sizing:border-box;min-width:0;margin:0}
+html,body{height:100%}
+body{color-scheme:dark;--tinta:#0c0f0c;--papel:#f4f3ec;--gris:#aeb5aa;--lima:#8fdc34;--ocre:#d9a05b;--rojo:#ff4430;--linea:rgba(244,243,236,.16);background:var(--tinta);color:var(--papel);font:500 18px/1.35 "Saira Condensed","Arial Narrow",sans-serif;overflow:hidden;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+#lienzo{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.num{font-family:"Tandas Cifras","Saira Condensed","Arial Narrow",sans-serif;font-weight:800}
+h1{font-weight:800;font-size:clamp(46px,8.4vh,92px);line-height:.86;letter-spacing:-.01em;transform:skewX(-8deg);transform-origin:0 100%}
+h2{font-weight:700;font-size:18px;line-height:1.2;color:var(--gris)}
+button{font:inherit;font-weight:700;color:var(--papel);background:rgba(244,243,236,.10);border:0;min-height:46px;padding:8px 18px;cursor:pointer;touch-action:manipulation}
+button:hover{background:rgba(244,243,236,.20)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--papel);outline-offset:-5px}.principal:focus-visible,[aria-checked=true]:focus-visible{outline-color:#0d130a}
+.principal{background:var(--lima);color:#0d130a}
+.principal:hover{background:#a5ee4d}
+
+/* menú: una hoja oscura con el corte inclinado; la moto se ve al lado */
+#menu{position:fixed;inset:0 auto 0 0;width:min(620px,50vw);background:rgba(12,15,12,.90);clip-path:polygon(0 0,100% 0,calc(100% - 9vh) 100%,0 100%);overflow:auto;scrollbar-width:thin}
+.dentro{min-height:100%;display:flex;flex-direction:column;justify-content:center;gap:clamp(10px,2vh,24px);padding:max(16px,env(safe-area-inset-top)) calc(9vh + 14px) max(10px,env(safe-area-inset-bottom)) max(28px,env(safe-area-inset-left))}
+.dentro section{display:grid;gap:7px}
+.dentro p{color:var(--gris)}.dentro .gordo{color:var(--papel);font-weight:700;font-size:26px;line-height:1.1}.dentro p{line-height:1.28}
+.fila{display:flex;gap:4px;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:none;padding:3px}
+.fila button{flex:none;scroll-snap-align:start;text-align:left;line-height:1.1;padding:9px 14px;font-size:19px}
+.fila small{display:block;font-weight:500;font-size:14px;color:inherit;opacity:.85}
+.fila button:disabled{background:none;color:#8b9287;cursor:default;box-shadow:inset 0 0 0 1px var(--linea)}
+[aria-checked=true]{background:var(--papel);color:#0d110c}[aria-checked=true]:hover{background:var(--papel)}
+.circuito{grid-template-columns:1fr 132px;align-items:center}.circuito>div{display:grid;gap:3px}
+#trazado{width:132px;fill:none;stroke:var(--ocre);stroke-width:4;stroke-linejoin:round}
+.seg{display:flex;gap:2px}.seg button{flex:1;padding:8px 6px}
+#t-nivel{min-height:2.7em}
+.acciones{display:flex;gap:8px;flex-wrap:wrap}.acciones button{flex:1 1 auto;font-size:21px;min-height:56px}.acciones .principal{flex-grow:2.4;font-size:26px;font-weight:800}
+.primaria{position:sticky;bottom:0;padding:8px 0;margin:-8px 0;background:linear-gradient(0deg,#0e110e 82%,rgba(14,17,14,0));z-index:2}.menor{margin-top:-4px}.menor button{font-size:16px;min-height:44px;background:none;color:var(--gris);padding:6px 8px;text-decoration:underline;text-underline-offset:4px;text-decoration-color:var(--linea);flex:0 0 auto}.menor button:hover{color:var(--papel)}
+
+dialog{position:fixed;inset:0;margin:auto;width:min(560px,calc(100vw - 24px));max-height:calc(100dvh - 24px);height:max-content;border:0;background:#141814;color:var(--papel);padding:22px 24px;overflow:auto}
+dialog::backdrop{background:rgba(8,10,8,.62)}
+dialog h2{color:var(--papel);font-size:32px;font-weight:800;margin-bottom:12px}dialog p{color:var(--gris);margin:12px 0;user-select:text;-webkit-user-select:text;overflow-wrap:anywhere}
+.lista{display:grid;gap:6px}#pausa{width:min(360px,calc(100vw - 24px))}
+.cierra{width:100%;margin-top:14px;position:sticky;bottom:0;box-shadow:0 26px 0 #141814,0 -8px 0 #141814}
+.ajuste{display:grid;grid-template-columns:1fr minmax(200px,1.15fr);gap:4px 14px;align-items:center;padding:7px 0;border-top:1px solid var(--linea)}.ajuste>span{font-weight:700}.ajuste small{display:block;font-weight:500;font-size:15px;line-height:1.2;color:var(--gris)}.ajuste .seg button{min-height:44px;font-size:16px}
+input[type=range]{width:100%;height:44px;accent-color:var(--lima)}
+.tabla{overflow-x:auto}table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:7px 10px 7px 0;border-top:1px solid var(--linea);font-weight:500}thead th{border:0;color:var(--gris)}tbody th{font-weight:700}kbd{font:inherit;font-weight:700;background:rgba(244,243,236,.14);padding:1px 8px}
+
+/* marcador */
+#hud{position:fixed;inset:0;pointer-events:none;--e:1;text-shadow:0 1px 3px rgba(0,0,0,.7)}
+#hud canvas{position:absolute}#hud p{line-height:1.15}
+#tiempos{position:absolute;top:max(16px,env(safe-area-inset-top));left:max(18px,env(safe-area-inset-left))}
+#t-actual{font-size:calc(54px*var(--e));line-height:1!important}#t-vuelta{font-size:18px;font-weight:700}
+#t-sectores{display:flex;gap:4px;margin:4px 0 8px}#t-sectores i{width:calc(52px*var(--e));height:6px;background:rgba(244,243,236,.28)}#t-sectores .hecho{background:var(--papel)}#t-sectores .mejor{background:var(--lima)}#t-sectores .peor{background:var(--rojo)}
+.dos{display:flex;gap:10px;align-items:baseline;font-size:18px}.dos span{width:44px;color:#d5d9d0}.dos b{font-size:20px}#t-dif{font-style:normal;font-size:20px;padding:0 7px}#t-dif.mejor{background:var(--lima);color:#0d130a;text-shadow:none}#t-dif.peor{background:var(--rojo);color:#1d0402;text-shadow:none}
+#plano{position:absolute;top:max(14px,env(safe-area-inset-top));right:max(18px,env(safe-area-inset-right));text-align:right}#hud #mapa{position:static;display:block;margin-left:auto;width:calc(200px*var(--e));height:calc(150px*var(--e))}#prox-curva{font-weight:700;font-size:18px}
+#cuadrante{right:max(18px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));width:calc(372px*var(--e));height:calc(158px*var(--e))}
+#telemetria{left:max(18px,env(safe-area-inset-left));bottom:max(16px,env(safe-area-inset-bottom));width:calc(372px*var(--e));height:calc(178px*var(--e))}
+#inclinometro{right:calc(max(18px,env(safe-area-inset-right)) + 50px*var(--e));bottom:calc(max(16px,env(safe-area-inset-bottom)) + 168px*var(--e));width:calc(250px*var(--e));height:calc(92px*var(--e))}
+#aviso,#pista{position:absolute;left:50%;top:15%;transform:translateX(-50%);width:max-content;max-width:min(88vw,640px);text-align:center;font-weight:800;font-size:clamp(24px,3.4vw,40px);opacity:0;transition:opacity .25s}#aviso.on,#pista.on{opacity:1}#aviso.bien{color:var(--lima)}#aviso.mal{color:#ff8a72}#pista{top:max(14px,env(safe-area-inset-top));font-size:20px;font-weight:700;background:rgba(10,12,11,.66);padding:8px 16px}
+#hud.minimo #telemetria,#hud.minimo #plano,#hud.minimo #inclinometro,#hud.nada>*:not(#aviso){display:none}
+
+/* mandos táctiles */
+#tactil{position:fixed;inset:0;pointer-events:none;touch-action:none}#tactil>*,#tactil button{pointer-events:auto;touch-action:none}
+#t-manillar{position:absolute;left:0;bottom:0;width:48%;height:72%}
+#t-base{position:absolute;left:112px;top:62%;width:170px;height:78px;margin:-39px 0 0 -85px;border-radius:40px;background:rgba(12,15,12,.34);box-shadow:inset 0 0 0 2px rgba(244,243,236,.30);display:flex;align-items:center;justify-content:space-between;padding:0 14px;font-size:22px;opacity:.75;pointer-events:none}#t-base.on{opacity:1}
+#t-pomo{width:58px;height:58px;border-radius:50%;background:rgba(244,243,236,.82)}
+#t-gas,#t-freno{position:absolute;bottom:max(18px,env(safe-area-inset-bottom));width:clamp(76px,12vw,112px);height:clamp(120px,40vh,190px);font-size:20px;font-weight:800;display:flex;align-items:flex-end;justify-content:center;padding-bottom:16px;background:linear-gradient(0deg,var(--c) calc(var(--v,0)*100%),rgba(12,15,12,.45) 0);box-shadow:inset 0 0 0 2px rgba(244,243,236,.35)}
+#t-gas{--c:rgba(143,220,52,.72);right:max(18px,env(safe-area-inset-right))}#t-freno{--c:rgba(255,68,48,.70);right:calc(max(18px,env(safe-area-inset-right)) + clamp(76px,12vw,112px) + 14px);height:clamp(96px,30vh,150px)}
+#t-botones{position:absolute;top:max(12px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex;gap:6px}#t-botones button{background:rgba(12,15,12,.55);font-size:16px;padding:6px 12px;min-height:44px;white-space:nowrap}
+#t-botones .marcha{display:none}#tactil.manual .marcha{display:block;font-size:24px;min-width:48px}
+.tac #cuadrante{right:auto;left:50%;transform:translateX(-50%);bottom:max(8px,env(safe-area-inset-bottom))}.tac #inclinometro{bottom:auto;right:max(18px,env(safe-area-inset-right));top:calc(max(14px,env(safe-area-inset-top)) + 150px*var(--e) + 30px)}.tac #telemetria{--e:.72;bottom:auto;top:calc(max(12px,env(safe-area-inset-top)) + 96px);left:50%;transform:translateX(-50%)}
+
+#fundido{position:fixed;inset:0;background:#0a0c0a;opacity:0;pointer-events:none;transition:opacity .18s}#fundido.on{opacity:1}
+#carga{position:fixed;inset:0;background:var(--tinta);display:grid;align-items:end;padding:max(28px,7vw);z-index:9;transition:opacity .5s}#carga.fin{opacity:0;pointer-events:none}#carga h1{font-size:clamp(72px,17vw,200px)}#carga p{color:var(--gris);font-size:20px;margin-top:14px}#barra{height:8px;background:rgba(244,243,236,.14);margin-top:26px;width:min(720px,100%)}#barra i{display:block;height:100%;width:2%;background:var(--lima);transition:width .2s}
+
+@media (max-width:1180px),(max-height:640px){#hud{--e:.78}}
+@media (max-width:900px),(max-height:460px){#hud{--e:.60}#t-vuelta,.dos,#prox-curva{font-size:15px}.dos b,#t-dif{font-size:16px}.dos span{width:38px}#pista{font-size:16px;padding:6px 12px;max-width:52vw}}
+.tac #pista{top:calc(max(12px,env(safe-area-inset-top)) + 52px)}
+@media (max-height:560px){.dentro{justify-content:flex-start;gap:10px}h1{font-size:46px}#menu{width:min(560px,60vw)}.acciones button{min-height:48px}#t-nivel{min-height:0}}
+@media (max-height:460px){#ficha,#f-circ{display:none}.circuito{grid-template-columns:1fr 78px}#trazado{width:78px}}
+/* móvil en vertical: la moto arriba, la hoja abajo */
+@media (max-aspect-ratio:9/10){#menu{inset:auto 0 0 0;width:100%;max-height:66dvh;clip-path:polygon(0 26px,100% 0,100% 100%,0 100%)}.dentro{padding:44px 18px max(18px,env(safe-area-inset-bottom));justify-content:flex-start;gap:14px}h1{font-size:54px}#t-nivel{min-height:0}.circuito{grid-template-columns:1fr 96px}#trazado{width:96px}
+.tac #cuadrante{bottom:calc(max(18px,env(safe-area-inset-bottom)) + 204px)}#t-manillar{height:46%}#t-base{top:66%}#t-botones{top:calc(max(14px,env(safe-area-inset-top)) + 122px)}.tac #inclinometro{top:calc(max(14px,env(safe-area-inset-top)) + 176px)}.tac #pista{top:calc(max(14px,env(safe-area-inset-top)) + 244px);max-width:84vw}.tac #aviso{top:31%}.tac #telemetria{top:calc(max(14px,env(safe-area-inset-top)) + 240px)}}
+@media (max-width:480px){.ajuste{grid-template-columns:1fr}.acciones button{padding:8px 10px;font-size:19px}.acciones .principal{font-size:23px;flex-grow:1.7}.menor button{font-size:16px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}

@@ -36,12 +36,13 @@ export class Obra {
 
 /** Placas rectangulares que toman su dibujo de una región [x, y, ancho, alto] (píxeles) del atlas. */
 export class Placas {
-  constructor(W, H) { this.W = W; this.H = H; this.p = []; this.n = []; this.t = []; this.i = []; }
+  constructor(W, H) { this.W = W; this.H = H; this.dos = null; this.p = []; this.n = []; this.t = []; this.i = []; }
   /** Esquinas inferiores a → b (vistas de frente, de izquierda a derecha) y alturas z. */
   placa(a, b, za, zb, alto, reg, doble = false) {
+    if (doble) { const D = this.dos ??= new Placas(this.W, this.H); D.placa(a, b, za, zb, alto, reg); D.placa(b, a, zb, za, alto, reg); return; }   // dos caras: cada una se lee por su lado
     const k = this.p.length / 3, L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = (b[1] - a[1]) / L, ny = -(b[0] - a[0]) / L, u0 = (reg[0] + 1) / this.W, u1 = (reg[0] + reg[2] - 1) / this.W, v1 = 1 - (reg[1] + 1) / this.H, v0 = 1 - (reg[1] + reg[3] - 1) / this.H;
     for (const [q, z, u, v] of [[a, za, u0, v0], [b, zb, u1, v0], [b, zb + alto, u1, v1], [a, za + alto, u0, v1]]) { this.p.push(q[0], z, -q[1]); this.n.push(nx, 0, -ny); this.t.push(u, v); }
-    this.i.push(k, k + 1, k + 2, k, k + 2, k + 3); if (doble) this.placa(b, a, zb, za, alto, reg);
+    this.i.push(k, k + 1, k + 2, k, k + 2, k + 3);
   }
   /** Repite un módulo a lo largo de a → b. */
   serie(a, b, z, alto, modulo, regs) { const L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(L / modulo)); for (let i = 0; i < n; i++) { const P = (t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; this.placa(P(i / n), P((i + 1) / n), z, z, alto, Array.isArray(regs[0]) ? regs[i % regs.length] : regs); } }

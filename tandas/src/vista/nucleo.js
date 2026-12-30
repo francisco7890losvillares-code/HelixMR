@@ -55,7 +55,7 @@ export function crearSol(escena, calidad, centro, medio) {
   return { fija, movil, sigue(p) { movil.target.position.copy(p); movil.position.copy(p).addScaledVector(SOL, 30); movil.target.updateMatrixWorld(); movil.updateMatrixWorld(); } };
 }
 
-const datosURL = (d) => { if (typeof d !== 'string') return new Blob([d]); const i = d.indexOf(','), b = atob(d.slice(i + 1)), a = new Uint8Array(b.length); for (let k = 0; k < b.length; k++) a[k] = b.charCodeAt(k); return new Blob([a], { type: d.slice(5, d.indexOf(';')) }); };
+const datosURL = (d) => { if (d instanceof Blob) return d; if (typeof d !== 'string') return new Blob([d]); const i = d.indexOf(','), b = atob(d.slice(i + 1)), a = new Uint8Array(b.length); for (let k = 0; k < b.length; k++) a[k] = b.charCodeAt(k); return new Blob([a], { type: d.slice(5, d.indexOf(';')) }); };
 /** Textura a partir de los bytes incrustados en el propio HTML. */
 export async function textura(datos, { srgb = false, repetir = true, aniso = 8, voltear = true, alfa = false } = {}) {
   const im = await createImageBitmap(datosURL(datos), { imageOrientation: voltear ? 'flipY' : 'none', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });

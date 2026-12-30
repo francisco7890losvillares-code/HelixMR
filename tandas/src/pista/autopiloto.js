@@ -8,6 +8,7 @@ export class Autopiloto {
   /** nivel: 1 = ritmo rápido de tandas; menos = más tranquilo. */
   constructor(circuito, moto, nivel = 1) {
     this.c = circuito; this.m = moto; this.nivel = nivel; this.o = {}; this.hint = -1; this.pide = 0; this.desvio = 0;   // desvio: metros a la izquierda de la trazada
+    this.ritmo = 1;                                  // parte de la velocidad del perfil a la que se quiere ir
     this._linea(); this._perfil();
   }
 
@@ -65,9 +66,9 @@ export class Autopiloto {
     // inclinación geométrica + lo que pide el ancho del neumático - lo que ahorra el cuerpo descolgado
     let lean = -al * 1.03; const ge = 1 + clamp(V * V * (c.dzs[(j + 5) % n] - c.dzs[(j + n - 5) % n]) / (10 * ds) / G, -0.4, 0.2), lim = Math.atan(1.18 * Math.max(0.6, ge)) * (m.tras.neu.rho > 1.35 || m.del.neu.rho > 1.35 ? 0.9 : 1); ctl.lean = this.pide = clamp(lean, -lim, lim);
     // velocidad objetivo un poco por delante
-    const jv = (i + Math.max(1, Math.round(V * 0.10 / ds))) % n, vo = v[jv] - clamp(Math.abs(ex) - 1.5, 0, 4) * 1.0, e = vo - V;
-    const inc = Math.abs(m.lean), ahead = v[(i + Math.round(V * 0.55 / ds)) % n];
-    let gas = clamp(0.24 + e * 0.32 + (ahead - v[jv]) * 0.10, 0, 1), fre = clamp((-e - 0.35) * 0.17 + clamp((v[jv] - ahead) / (0.45 * 10.5), 0, 1.1) * 0.52, 0, 1);
+    const jv = (i + Math.max(1, Math.round(V * 0.10 / ds))) % n, ri = this.ritmo, vo = v[jv] * ri - clamp(Math.abs(ex) - 1.5, 0, 4) * 1.0, e = vo - V;
+    const inc = Math.abs(m.lean), ahead = v[(i + Math.round(V * 0.55 / ds)) % n] * ri;
+    let gas = clamp(0.24 + e * 0.32 + (ahead - v[jv] * ri) * 0.10, 0, 1), fre = clamp((-e - 0.35) * 0.17 + clamp((v[jv] * ri - ahead) / (0.45 * 10.5), 0, 1.1) * 0.52, 0, 1);
     const sost = 0.20 * clamp((inc - 0.45) / 0.25, 0, 1) * clamp((e + 1.7) / 1.0, 0, 1); // hilo de gas en apoyo
     if (fre > 0.06 && sost < 0.05) gas = 0; else if (sost > 0) { gas = Math.max(gas, sost); fre *= 1 - 4 * sost; } gas *= 1 - 0.35 * clamp((inc - 0.62) / 0.3, 0, 1);
     this.gas = (this.gas ?? 0) + clamp(gas - (this.gas ?? 0), -8 * dt, 3.2 * dt); this.fre = (this.fre ?? 0) + clamp(fre - (this.fre ?? 0), -6 * dt, 6 * dt);

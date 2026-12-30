@@ -1,0 +1,183 @@
+/** Tandas: arranque, bucle principal y reglas del juego. */
+import * as THREE from 'three';
+import { bytes, imagen, json } from './recursos.js';
+import { crearRender, crearSol } from './vista/nucleo.js';
+import { crearCielo } from './vista/cielo.js';
+import { crearEscenario } from './vista/escenario.js';
+import { MOVIDO } from './vista/suelos.js';
+import { leeModelo } from './vista/modelos.js';
+import { Moto3D } from './vista/moto3d.js';
+import { Camaras, CAMARAS } from './vista/camaras.js';
+import { Particulas, Marcas, Linea, Visera } from './vista/efectos.js';
+import { Circuito } from './pista/circuito.js';
+import { Autopiloto } from './pista/autopiloto.js';
+import { Choques } from './pista/choques.js';
+import { Moto } from './fisica/moto.js';
+import { cambioAutomatico } from './fisica/cambio.js';
+import { ZX6R } from './motos/zx6r.js';
+import { Asistente } from './asistente.js';
+import { Entrada } from './entrada.js';
+import { Crono, mmss, signo } from './crono.js';
+import { Hud } from './ui/hud.js';
+import { Menu } from './ui/menu.js';
+import { Sonido } from './sonido/sonido.js';
+import { carga, calidad, guarda } from './opciones.js';
+
+const $ = (s) => document.querySelector(s), clamp = (x, a, b) => (x < a ? a : x > b ? b : x), suave = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, azar = (a = 1, b = 0) => b + Math.random() * a;
+const giroCorto = (a) => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
+const MOTIVOS = { carenado: 'Al suelo', protecciones: 'Contra las protecciones' }, D = 0.001;
+const turno = () => new Promise(r => { let h = 0; const f = () => { if (!h++) r(); }; requestAnimationFrame(() => setTimeout(f, 0)); setTimeout(f, 90); });
+
+class Juego {
+  async carga(av) {
+    this.op = carga(); this.cal = calidad(this.op); this.ficha = ZX6R; const lienzo = $('#lienzo'); this.r = crearRender(lienzo, this.cal); this.lienzo = lienzo;
+    av(72, 'Trazando el circuito'); await turno(); const c = this.c = new Circuito(await json('almeria'));
+    av(76, 'Levantando el terreno'); await turno(); const img = {}; for (const k of ['asfalto', 'asfaltoN', 'tierra', 'tierraN', 'grava', 'gravaN', 'cerca', 'lejos', 'plantas']) img[k] = await imagen(k);
+    const e = this.escena = new THREE.Scene(); crearCielo(e, this.r); this.sol = crearSol(e, this.cal, new THREE.Vector3(560, 0, 128), 760); this.esc = await crearEscenario(e, c, img, { ...this.cal, plantas: 1 });
+    av(88, 'Preparando la moto'); await turno(); const A = leeModelo(await bytes('zx6r')), B = leeModelo(await bytes('piloto')); this.M = new Moto3D(ZX6R, A, B, { aniso: this.cal.aniso, sombra: true }); e.add(this.M.raiz);
+    this.F = new Moto3D(ZX6R, A, B, { fantasma: new THREE.MeshStandardMaterial({ color: 0x9fd2ff, emissive: 0x1d3a55, roughness: .5, alphaHash: true, opacity: .34 }) }); this.F.raiz.visible = false; e.add(this.F.raiz); this.mF = { q: [1, 0, 0, 0], p: [0, 0, 0], u: new Float64Array(11), delta: 0, zf: ZX6R.susp.del.estatico, th: 0, del: { giro: 0 }, tras: { giro: 0 }, gasEf: 0, frenoDelEf: 0, frenoTrasEf: 0, embrague: 1, ax: 0, cuerpo: [0, 0, 0], acople: 0, lean: 0, vel: 30 };
+    this.m = new Moto(ZX6R); this.A = new Asistente(c, this.m); this.auto = new Autopiloto(c, this.m, 0.97); this.choques = new Choques(c, this.esc.obstaculos); this.cams = new Camaras(c, this.esc.altura); try { this.cams.calma = matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { /* sin preferencia */ }
+    this.par = new Particulas(e); this.marcas = new Marcas(e); this.linea = new Linea(e, c, this.A.guia); this.visera = new Visera(e); this.crono = new Crono(c.L, 'tandas-almeria-zx6r-1'); this.cronoDemo = new Crono(c.L, null); this.sonido = new Sonido();
+    this.ctl = { gas: 0, frenoDel: 0, frenoTras: 0, lean: 0 }; this.pos = { s: 0, d: 0, i: 0 }; this.acu = 0; this.ms = 0; this.t = 0; this.estado = 'menu'; this.pausado = false; this.escala = 1; this.verHud = 0; this.pose = () => this._pose();
+    this.entrada = new Entrada((a) => this.pulsa(a)); this.entrada.tactil($('#tactil')); for (const b of document.querySelectorAll('#t-botones [data-a]')) b.addEventListener('click', () => this.pulsa(b.dataset.a));
+    this.hud = new Hud(c, ZX6R); this.aplica(); this.menu = new Menu(this); this.tamano(); this.parrilla();
+    av(95, 'Encendiendo el motor'); await turno(); this.dibuja(.016); await this.r.compileAsync?.(e, this.cams.cam).catch(() => { }); this.dibuja(.016);
+    addEventListener('resize', () => this.tamano()); document.addEventListener('visibilitychange', () => { if (document.hidden && this.estado === 'pista') this.pausa(); });
+    addEventListener('pointerdown', (q) => { if (q.pointerType === 'touch' && this.estado === 'pista') this.tactil(true); }); addEventListener('keydown', () => { if (this.estado === 'pista' && this.entrada.modo === 'teclado') this.tactil(false); }); lienzo.addEventListener('click', () => { if (this.estado === 'demo' && this.tEst > 1) this.alMenu(); });
+    lienzo.addEventListener('webglcontextlost', (q) => { q.preventDefault(); if (this.estado === 'pista') this.pausa(); }); this.menu.muestra(true);
+  }
+
+  // ------------------------------------------------------------------ opciones y tamaño
+  aplica() {
+    const o = this.op, m = this.m, cal = calidad(o); m.ayudas = { abs: o.abs, tc: o.tc, caballito: o.caballito, limite: o.limite, auto: o.cambio === 'auto' }; this.opA = { guiado: o.direccion === 'guiada', asistida: o.direccion === 'asistida', frenada: o.frenada, abs: o.abs }; this.sonido.vol = o.volumen; $('#telemetria').hidden = !o.telemetria; $('#tactil').classList.toggle('manual', o.cambio === 'manual'); if (!this.opA.guiado) this.A.guia.desvio = 0;
+    if (cal.sombras !== this.cal.sombras) for (const [l, t] of [[this.sol.fija, cal.sombras > 1 ? 4096 : 2048], [this.sol.movil, cal.sombras > 1 ? 2048 : 1024]]) { l.shadow.mapSize.set(t, t); l.shadow.map?.dispose(); l.shadow.map = null; l.shadow.needsUpdate = true; }
+    if (!this._pl || cal.plantas !== this.cal.plantas) { this._pl = true; this.esc.grupo.traverse(q => { if (q.userData.matas) q.count = Math.round(q.userData.matas * cal.plantas); }); this.sol.fija.shadow.needsUpdate = true; }
+    if (cal.dpr !== this.cal.dpr || cal.escala !== this.cal.escala) this.escala = 1; this.cal = cal; if (this.menu) this.tamano();
+  }
+  tamano() { const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight), px = Math.min(devicePixelRatio || 1, this.cal.dpr) * this.cal.escala * this.escala; this.r.setPixelRatio(px); this.r.setSize(w, h, false); this.cams.cam.aspect = w / h; this.cams.cam.updateProjectionMatrix(); }
+
+  /** Resolución dinámica: baja si no se llega a unos 50 fps y vuelve a subir si sobra. */
+  mide(dt) {
+    if (this.op.calidad !== 'auto' || dt > .25 || this.pausado) return; this.nF = (this.nF ?? 0) + 1; this.sF = (this.sF ?? 0) + dt; if (this.nF < 45) return; const med = this.sF / this.nF; this.nF = this.sF = 0;
+    if (med > 1 / 49 && this.escala > .5) { this.techo = this.escala; this.escala = Math.max(.5, this.escala * (med > 1 / 32 ? .80 : .90)); this.bien = 0; this.tamano(); }
+    else if (med < 1 / 57 && this.escala < 1 && ++this.bien > (this.escala * 1.08 >= (this.techo ?? 2) ? 24 : 5)) { this.escala = Math.min(1, this.escala * 1.08); this.bien = 0; this.tamano(); }
+  }
+
+  // ------------------------------------------------------------------ estados
+  coloca(s, d, v, marcha) {
+    const c = this.c, m = this.m, f = c.indice(s), i = f | 0, p = c.punto(f, d ?? c.traz[i]), q = [p[0] + 1.4 * c.tx[i], p[1] + 1.4 * c.ty[i]]; this.M.recoge(); m.reset(p[0], p[1], p[2], Math.atan2(c.ty[i], c.tx[i]), v, marcha, (c.altura(q[0], q[1]) - c.altura(p[0], p[1])) / 1.4); this.A.reset(); this.auto.reset(); c.proyectar(p[0], p[1], this.pos, i); this.sBuena = this.pos.s; this.acu = 0; this.cams.corta(); this.marcas.ult = [null, null];
+    this.enCaida = false; this.volviendo = false; this.tAtasco = this.tContra = 0; this.marchaAnt = m.marcha; Object.assign(this.ctl, { gas: 0, frenoDel: 0, frenoTras: 0, lean: 0 }); this.sol.movil.shadow.camera.left !== -3.4 && this.sombra(3.4);
+  }
+  sombra(r) { const q = this.sol.movil.shadow.camera; q.left = q.bottom = -r; q.right = q.top = r; q.updateProjectionMatrix(); }
+  gomas(d, t) { this.m.del.neu.reset(d); this.m.tras.neu.reset(t); }
+  parrilla() { this.coloca(this.c.L - 13.6, 3.75, 0, 1); this.gomas(58, 64); }
+  entra(estado) { this.estado = estado; this.tEst = 0; this.pausado = false; this.cams.corta(); document.activeElement?.blur?.(); this.menu.muestra(estado === 'menu'); $('#hud').hidden = estado === 'menu'; this.entrada.suelta(); this.entrada.activo = estado !== 'menu'; if (estado !== 'pista') this.tactil(false); }
+
+  sale() {
+    this.sonido.arranca(); this.parrilla(); this.crono.reset(); this.hud.reinicia(); this.difs = []; this.entra('pista'); const t = this.entrada.modo === 'tactil' || (this.entrada.modo === 'teclado' && (() => { try { return matchMedia('(pointer: coarse)').matches; } catch { return false; } })()); this.tactil(t);
+    this.consejo(t ? 'Arrastra con el pulgar izquierdo para inclinar. Gas y freno, a la derecha.' : this.entrada.modo === 'mando' ? 'Gatillo derecho, gas. Izquierdo, freno. Stick para inclinar. Y cambia de cámara.' : 'Conduce con las flechas: arriba, gas; abajo, freno; a los lados, inclinar. C cambia de cámara.', 8000);
+  }
+  /** Coloca la moto rodando en s a la velocidad que lleva ahí el piloto automático. */
+  lanza(s) { const v = this.auto.v[this.c.indice(s) | 0] * .96; let g = 1; while (g < 6 && v / .315 * this.m.relacion(g) * 9.549 > 12200) g++; this.coloca(s, null, v, g); }
+  demo() { this.sonido.arranca(); this.lanza(this.c.L - 210); this.gomas(60, 70); this.cronoDemo.reset(); this.hud.reinicia(); this.difs = []; this.entra('demo'); this.camDemo = 'tv'; this.tCam = 0; this.camFija = false; this.consejo(this.entrada.modo === 'teclado' ? 'Vuelta de demostración. C cambia de cámara y Esc vuelve al menú.' : 'Vuelta de demostración. Toca la pantalla para volver al menú.', 7000); }
+  alMenu() { this.entra('menu'); this.parrilla(); this.menu.pinta(); }
+  pausa() { if (this.pausado || this.estado !== 'pista') return; this.pausado = true; this.entrada.suelta(); this.entrada.activo = false; this.menu.abre('pausa'); $('#seguir').focus(); }
+  sigue() { const d = $('#pausa'); if (d.open) d.close(); this.pausado = false; this.tAnt = undefined; this.entrada.suelta(); this.entrada.activo = this.estado !== 'menu'; document.activeElement?.blur?.(); }
+  tactil(si) { this.conTactil = si; $('#tactil').hidden = !si; document.body.classList.toggle('tac', si); }
+  consejo(t, ms = 4000) { const e = $('#pista'); e.textContent = t; e.className = 'on'; clearTimeout(this._con); this._con = setTimeout(() => { e.className = ''; }, ms); }
+
+  /** Vuelve a la trazada, rodando, en el último punto bueno. */
+  recoloca() { if (this.volviendo) return; this.volviendo = true; const f = $('#fundido'); f.className = 'on'; setTimeout(() => { f.className = ''; if (this.estado === 'menu') { this.volviendo = false; return; } const s = this.sBuena; this.coloca(s, null, 14, 2); this.reloj.anula(); }, 190); }
+  get reloj() { return this.estado === 'demo' ? this.cronoDemo : this.crono; }
+  get camara() { return this.estado === 'demo' ? this.camDemo : this.op.camara; }
+  ponCamara(id) { if (this.estado === 'demo') { this.camDemo = id; this.camFija = true; } else { this.op.camara = id; guarda(this.op); } this.cams.corta(); this.consejo(CAMARAS.find(q => q.id === id).nombre, 1300); }
+
+  pulsa(a) {
+    const d = Menu.encima(); if (a === 'pausa' || a === 'atras') { if (d) { if (d.id === 'pausa') this.sigue(); else d.close(); } else if (a === 'pausa') { if (this.estado === 'demo') this.alMenu(); else this.pausa(); } return; }
+    if (a === 'silencio') { this.sonido.mudo = !this.sonido.mudo; if (this.estado !== 'menu') this.consejo(this.sonido.mudo ? 'Sin sonido' : 'Con sonido', 1300); return; } if (this.estado === 'menu' || this.pausado) return; const o = this.op;
+    if (a === 'camara') { const L = this.estado === 'demo' ? CAMARAS : CAMARAS.slice(0, 3), k = L.findIndex(q => q.id === this.camara); this.ponCamara(L[(k + 1) % L.length].id); } else if (/^cam\d/.test(a)) this.ponCamara(CAMARAS[+a[3]].id); else if (a === 'hud') { this.verHud = (this.verHud + 1) % 3; $('#hud').className = ['', 'minimo', 'nada'][this.verHud]; }
+    else if (a === 'telemetria' || a === 'linea') { o[a] = !o[a]; guarda(o); this.aplica(); } else if (this.estado === 'pista') { if (a === 'recolocar') this.recoloca(); else if (a === 'subir') this.m.cambiar(1); else if (a === 'bajar') this.m.cambiar(-1); }
+  }
+
+  // ------------------------------------------------------------------ simulación
+  _pose() { const m = this.m, R = m.R; return [m.p[0], m.p[1], m.p[2], Math.atan2(-R[1], R[4]), Math.asin(clamp(R[7], -1, 1)), Math.atan2(-R[6], R[8])]; }
+
+  decide(dt) {
+    const { m, ctl } = this; if (m.caida) { ctl.gas = ctl.frenoDel = ctl.frenoTras = 0; return; }
+    if (this.estado === 'demo') { this.auto.mandos(dt, ctl); cambioAutomatico(m, dt); Object.assign(this.pos, { s: this.auto.o.s, d: this.auto.o.d, i: this.auto.o.i }); return; }
+    this.A.paso(dt, this.entrada.ent, ctl, this.opA); if (this.op.cambio === 'auto') cambioAutomatico(m, dt); const o = this.A.guia.o; this.pos.s = o.s; this.pos.d = o.d; this.pos.i = o.i;
+  }
+
+  simula(dt) {
+    const m = this.m; this.acu = Math.min(this.acu + dt, .12);
+    while (this.acu >= D) { if (this.ms % 8 === 0) this.decide(.008); m.paso(D, this.ctl, this.c.suelo); this.acu -= D; this.ms++; this.t += D; if (this.ms % 10 === 0) this.vigila(.01); }
+    if (!Number.isFinite(m.p[0] + m.q[0] + m.u[0])) this.coloca(this.sBuena ?? 0, null, 14, 2);   // red de seguridad numérica
+  }
+
+  /** Reglas del juego, cien veces por segundo. */
+  vigila(dt) {
+    const { m, c, hud, sonido } = this, o = this.pos, w = c.datos.ancho / 2, V = m.vel, reloj = this.reloj, l = o.d >= 0 ? 0 : 1, fuera = Math.abs(o.d) - w; this.tEst += dt;
+    const r = reloj.paso(dt, o.s, V, this.pose); if (r) this.suceso(r); if (fuera < 1.2 && !m.caida) this.sBuena = o.s;
+    if (!m.caida && fuera > Math.max(c.piano[l][o.i], .2) + .6 && V > 3 && reloj.anula()) hud.aviso('Vuelta anulada: fuera de pista', 'mal');
+    // choques
+    const g = this.choques.moto(m, m.caida ? -1 : o.i); if (g > .8) { sonido.golpe(240, .7, .16, clamp(g * .16, .1, 1.2), 'lowpass'); this.entrada.vibra(g * .15, g * .1, 140); } if (g > 4.5) m.tirar('protecciones');
+    // caída
+    if (m.caida && !this.enCaida) { this.enCaida = true; this.tC = 0; this.M.suelta(m, this.escena); this.sombra(8); sonido.caida(); reloj.anula(); hud.aviso(MOTIVOS[m.motivo] ?? 'Al suelo', 'mal'); this.entrada.vibra(1, .8, 420); }
+    if (this.enCaida) { this.tC += dt; if (this.tC > 3.8 || (this.tC > 2.2 && Math.hypot(m.u[0], m.u[1]) < .5)) this.recoloca(); }
+    else {
+      const p = m.u[0] * c.tx[o.i] + m.u[1] * c.ty[o.i]; this.tContra = p < -2 && Math.abs(p) > .4 * V ? this.tContra + dt : 0; if (this.tContra > 1.6) { this.tContra = -6; this.consejo('Vas en sentido contrario. «Volver a pista» te da la vuelta (R).', 3500); }
+      this.tAtasco = fuera > 1 && Math.abs(V) < 1.4 ? this.tAtasco + dt : 0; if (this.tAtasco > 3 || fuera > 85) { this.tAtasco = 0; this.consejo('De vuelta a la pista', 1800); this.recoloca(); }
+    }
+    if (m.marcha !== this.marchaAnt) { sonido.cambio(m.marcha > this.marchaAnt, m.rpm); this.marchaAnt = m.marcha; }
+    this.tPet = m.gasEf > .5 && m.rpm > 8000 ? .55 : Math.max(0, (this.tPet ?? 0) - dt); if (m.gasEf < .06 && this.tPet > 0 && m.rpm > 6500 && Math.random() < dt * 9) sonido.petardeo(); this.rastro(dt, Math.hypot(m.u[0], m.u[1]));
+  }
+
+  /** Goma en el asfalto, humo, polvo y chispas. */
+  rastro(dt, V) {
+    const { m, marcas, par } = this, dx = m.u[0] / Math.max(V, .1), dy = m.u[1] / Math.max(V, .1);
+    [m.del, m.tras].forEach((r, k) => {
+      if (r.Fz < 60 || V < 1.5) { marcas.pisa(k, 0, 0, 0, 0, 0, 0, 0); return; } const x = m.p[0] + r.c[0] + m.u[0] * .012, y = m.p[1] + r.c[1] + m.u[1] * .012, z = r.suelo.z, t = r.suelo.tipo, tierra = t === 2 || t === 3, q = Math.min(1, r.Fz / 900), des = suave(1.0, 1.7, r.neu.rho) * q; marcas.pisa(k, x, y, z, dx, dy, k ? .13 : .09, tierra ? .32 * q : des);
+      if (tierra) { for (let q = dt * clamp(V * 4.5, 6, 130) + Math.random(); q >= 1; q--) { const e = clamp(V / 25, .25, 1), gr = t === 3, ar = azar(.5, .15); par.nace(x - dx * azar(.4), y - dy * azar(.4), z + .10, m.u[0] * ar + azar(2.4, -1.2), m.u[1] * ar + azar(2.4, -1.2), azar(1.9, .5) * e, azar(1.1, .8), .30, 1.2 + 1.6 * e, gr ? .46 : .45, gr ? .42 : .35, gr ? .36 : .235, .40 * e); if (Math.random() < .4) par.nace(x, y, z + .06, m.u[0] * .5 + azar(4, -2), m.u[1] * .5 + azar(4, -2), azar(2.6, 1), .6, .03, -1, .22, .17, .12, 1); } }
+      else if (des > .22 && Math.random() < dt * 90 * des) par.nace(x, y, z + .06, m.u[0] * .12 + azar(.8, -.4), m.u[1] * .12 + azar(.8, -.4), azar(.6, .3), azar(.7, .7), .2, 1.6, .72, .73, .76, .26 * des);
+    });
+    for (const q of m.roce) { if (q.v < 4 || Math.random() > (m.caida ? .5 : .3)) continue; if (q.tipo < 2) par.nace(q.x, q.y, q.z + .03, m.u[0] * .7 + azar(5, -2.5), m.u[1] * .7 + azar(5, -2.5), azar(2.6, .6), azar(.3, .2), .024, -1, 5, 2.3, .6, 1); else par.nace(q.x, q.y, q.z + .1, m.u[0] * .2 + azar(2, -1), m.u[1] * .2 + azar(2, -1), azar(1.6, .6), azar(1, 1), .4, 2.6, .43, .33, .22, .34); }
+    const S = this.M.suelto; if (S) { const v = Math.hypot(S.v.x, S.v.z), z = this.esc.altura(S.C.x, -S.C.z); if (v > 3 && S.C.y - z < .3 && Math.random() < .4) par.nace(S.C.x, -S.C.z, z + .1, S.v.x * .25, -S.v.z * .25, azar(1.2, .4), azar(.8, .7), .4, 2, .43, .36, .28, .22); }
+  }
+
+  suceso(r) {
+    const { hud } = this;
+    if (r.tipo === 'sector') { this.difs.push(r.dif); hud.sectores(this.difs); hud.aviso(`Sector ${r.n}: ${r.t.toFixed(2)}${r.dif === null ? '' : `  ${signo(r.dif)}`}`, r.dif === null ? '' : r.dif <= 0 ? 'bien' : 'mal', 1900); }
+    else { this.difs = []; hud.sectores([]); if (r.mejor) { hud.aviso(`${r.primera ? 'Primer tiempo' : 'Tu mejor vuelta'}: ${mmss(r.t)}${r.primera ? '' : `  ${signo(r.dif)}`}`, 'bien', 4500); this.sonido.record(); } else hud.aviso(`${mmss(r.t)}${r.valida ? (r.dif === null ? '' : `  ${signo(r.dif)}`) : ', vuelta anulada'}`, r.valida && r.dif <= 0 ? 'bien' : 'mal', 3600); hud.max = [0, 0]; }
+  }
+
+  // ------------------------------------------------------------------ imagen y sonido
+  fantasma() {
+    const f = this.estado === 'pista' && this.op.fantasma ? this.crono.fantasma() : null, F = this.F; this.fan = f; const ver = !!f && this.cal.fantasma && !this.pausado && Math.hypot(f[0] - this.m.p[0], f[1] - this.m.p[1]) > 2.2; F.raiz.visible = ver; if (!ver) return;
+    const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(f[4], f[5], f[3], 'ZXY')), m = this.mF, l = clamp(f[4] / .87, -1, 1); m.q = [q.w, q.x, q.y, q.z]; m.p = f; m.lean = f[4]; m.cuerpo[1] = -.175 * Math.sign(l) * Math.pow(Math.abs(l), .8); F.actualiza(m, 1, { mira: -.35 * l });
+  }
+
+  dibuja(dt) {
+    const { m, M, cams, c } = this, menu = this.estado === 'menu', quieto = menu || this.pausado, cam = cams.cam, alto = (x, y) => this.esc.altura(x, y); let id = menu ? 'menu' : this.camara; this.tV = (this.tV ?? 0) + dt;
+    if (this.estado === 'demo' && !this.camFija && !this.pausado && (this.tCam += dt) > ({ tv: 16, tercera: 9, casco: 11, manillar: 11 })[this.camDemo]) { const L = ['tv', 'tercera', 'casco', 'tv', 'manillar']; this.nCam = ((this.nCam ?? 0) + 1) % L.length; this.camDemo = id = L[this.nCam]; this.tCam = 0; cams.corta(); }
+    if (!quieto && M.suelto) { M.actualizaSuelto(dt, alto); this.choques.cuerpo(M.suelto); }
+    const vista = cams.vista ?? 0; M.actualiza(m, quieto && !menu ? 0 : dt, { mira: menu ? .16 * Math.sin(this.tV * .4) : clamp(vista * .75, -.75, .75) * suave(3, 12, m.vel), extra: quieto ? 0 : this.acu }); const dentroCasco = (id === 'casco' || id === 'manillar') && !m.caida; M.sinCasco(dentroCasco ? (id === 'casco' ? 1 : 2) : 0); M.raiz.updateMatrixWorld(true);
+    if (menu) cams.paseo(cams.calma ? 0 : this.tV, M, m); else cams.actualiza(quieto ? 1e-4 : dt, id, m, M, this.pos.s, { atras: this.entrada.atras && this.estado === 'pista', sube: this.conTactil ? (cam.aspect < .9 ? .15 : id === 'tercera' ? .10 : .05) : 0 });   // con mandos táctiles, la moto un poco más arriba
+    { const i = this.pos.i, u = m.u, e = menu || cams.calma ? 0 : 1 / 170; MOVIDO.value.set((u[0] * c.tx[i] + u[1] * c.ty[i]) * e, (u[1] * c.tx[i] - u[0] * c.ty[i]) * e, u[0] * e, u[1] * e); }
+    this.fantasma(); this.sol.sigue(new THREE.Vector3(m.p[0], m.p[2] - .1, -m.p[1])); const h = this.lienzo.height; this.par.actualiza(quieto ? 0 : dt, h, cam.fov); this.marcas.actualiza(); this.linea.actualiza(this.pos.s, m.vel / this.A.guia.ritmo, !menu && this.op.linea && !m.caida && this.estado === 'pista'); this.visera.actualiza(dt, id === 'casco' && !m.caida, cam, m);
+    if ((this.tCu = (this.tCu ?? 1) + dt) > (dentroCasco ? .045 : .3)) { this.tCu = 0; const k = this.reloj; M.cuadro.pinta({ rpm: menu ? 0 : m.rpm, marcha: menu || (m.vel < .5 && m.gasEf < .05) ? 0 : m.marcha, kmh: Math.abs(m.vel) * 3.6, tiempo: k.corriendo ? mmss(k.t) : 'Almería', mejor: k.mejor ? mmss(k.mejor.t) : '', gas: m.gasEf, freno: m.frenoDelEf, tc: m.corteTC > .06 }); }
+    if (!menu) this.hud.actualiza(m, this.reloj, this.pos.s, this.op, this.fan); this.r.render(this.escena, cam);
+    const dd = Math.hypot(cam.position.x - m.p[0], cam.position.y - m.p[2], cam.position.z + m.p[1]), vr = this.dAnt !== undefined && dt > 0 && this.idAnt === cams.iTV ? clamp((dd - this.dAnt) / dt, -90, 90) : 0; this.dAnt = dd; this.idAnt = cams.iTV; this.sonido.actualiza(dt, m, { cam: id, d: dd, vr, activo: !quieto && !document.hidden });
+  }
+
+  cuadro = (ahora) => {
+    if (this.manual) return; requestAnimationFrame(this.cuadro); const real = this.tAnt === undefined ? .016 : (ahora - this.tAnt) / 1000; if (this.pausado && ++this.nP % 8) return; if (!this.pausado) this.nP = 0; this.tAnt = ahora; const dt = clamp(real, 0, .1);
+    this.entrada.lee(); if (this.estado !== 'menu' && !this.pausado) this.simula(dt); this.dibuja(dt); this.mide(real);
+  };
+}
+
+async function arranca(previo) {
+  const av = globalThis.avance ?? (() => { }), J = new Juego();
+  try { await J.carga(av); } catch (e) { console.error(e); const t = $('#t-carga'); t.textContent = /webgl/i.test(String(e?.message)) ? 'Este navegador no puede mostrar gráficos 3D (hace falta WebGL 2). Prueba con Chrome, Edge, Firefox o Safari al día.' : `No se ha podido cargar el juego: ${e?.message ?? e}`; $('#barra').hidden = true; return; }
+  av(100); $('#carga').classList.add('fin'); setTimeout(() => $('#carga')?.remove(), 700); globalThis.tandas = J; if (previo?.enPista) { J.sale(); J.pausa(); } requestAnimationFrame(J.cuadro); globalThis.claude?.hot?.snapshot?.(() => ({ enPista: J.estado === 'pista' }));
+}
+const hot = globalThis.claude?.hot; if (hot?.ready) hot.ready(arranca); else arranca(hot?.data);

@@ -1,7 +1,7 @@
 /** Monta el circuito en la escena: suelos, relieve, edificios, protecciones, señales y vegetación. */
 import * as THREE from 'three';
 import { geometria, lienzoTextura, textura } from './nucleo.js';
-import { materialAsfalto, materialPiano, materialSuelo } from './suelos.js';
+import { materialAsfalto, materialBoxes, materialPiano, materialSuelo } from './suelos.js';
 import { mallaPista, mallaTerreno, mallaRelieve } from '../pista/malla.js';
 import { Obra, Placas } from './obra.js';
 import { ruido } from '../pista/circuito.js';
@@ -31,7 +31,7 @@ export async function crearEscenario(escena, c, img, cal) {
   const an = cal.aniso, S = (d, o) => textura(d, { aniso: an, ...o });
   const [asfalto, asfaltoN, tierra, tierraN, grava, gravaN, cerca, lejos, plantas] = await Promise.all([S(img.asfalto), S(img.asfaltoN), S(img.tierra), S(img.tierraN), S(img.grava), S(img.gravaN), S(img.cerca, { repetir: false }), S(img.lejos, { repetir: false }), S(img.plantas, { srgb: true, repetir: false, alfa: true })]);
   for (const t of [asfalto, tierra, grava, cerca, lejos]) t.colorSpace = THREE.SRGBColorSpace;
-  const T = { asfalto, asfaltoN, tierra, tierraN, grava, gravaN, cerca, lejos, mapa: mapaSuperficies(c) };
+  const T = { asfalto, asfaltoN, tierra, tierraN, grava, gravaN, cerca, lejos, mapa: mapaSuperficies(c), tomas: cal.sombras > 1 ? 3 : 1 };
   const grupo = new THREE.Group(); escena.add(grupo); const fijo = (m, da = true, recibe = true) => { m.matrixAutoUpdate = false; m.castShadow = false; m.receiveShadow = recibe; if (da) { m.layers.enable(1); m.castShadow = true; } grupo.add(m); return m; };
 
   // --- suelos
@@ -44,16 +44,16 @@ export async function crearEscenario(escena, c, img, cal) {
   // --- obra civil
   const atlas = lienzoTextura(1024, 688, pintaAtlas, { aniso: an }), O = new Obra(), Q = new Placas(1024, 688), V = new Placas(256, 64);
   obras(c, O, Q, V);
-  fijo(O.malla()); fijo(Q.malla(new THREE.MeshStandardMaterial({ map: atlas, roughness: 0.7, side: THREE.DoubleSide })));
+  fijo(O.malla()); fijo(Q.malla(new THREE.MeshStandardMaterial({ map: atlas, roughness: 0.7, side: THREE.DoubleSide }))); fijo(Q.dos.malla(new THREE.MeshStandardMaterial({ map: atlas, roughness: 0.7 })));
   const reja = lienzoTextura(256, 64, (g) => { g.clearRect(0, 0, 256, 64); g.strokeStyle = 'rgba(190,196,198,.55)'; g.lineWidth = .8; for (let i = -64; i < 256; i += 4) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i + 64, 64); g.moveTo(i + 64, 0); g.lineTo(i, 64); g.stroke(); } g.fillStyle = 'rgba(150,155,158,1)'; g.fillRect(0, 0, 256, 3); g.fillRect(0, 0, 4, 64); }, { aniso: an });
   const vj = fijo(V.malla(new THREE.MeshStandardMaterial({ map: reja, transparent: true, depthWrite: false, side: THREE.DoubleSide, roughness: .6, metalness: .3 })), false); vj.renderOrder = 3;
 
   // --- calle de boxes y marcas pintadas
-  fijo(new THREE.Mesh(geometria(calleBoxes(c)), new THREE.MeshStandardMaterial({ map: asfalto, normalMap: asfaltoN, color: 0xffffff, roughness: .9, vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 })), false);
+  fijo(new THREE.Mesh(geometria(calleBoxes(c)), materialBoxes(T)), false);
   fijo(marcas(c, atlas), false);
 
   if (cal.plantas > 0) vegetacion(c, plantas, fijo, cal.plantas, TE.altura);
-  return { grupo, T, obstaculos: c.datos.edificios.filter(b => Math.hypot(b[0][0] - 400, b[0][1]) < 900) };
+  return { grupo, T, altura: TE.altura, obstaculos: c.datos.edificios.filter(b => Math.hypot(b[0][0] - 400, b[0][1]) < 900) };
 }
 
 /** Mapa de superficies: rojo = pavimento, verde = caminos de tierra. */
@@ -96,7 +96,7 @@ function obras(c, O, Q, V) {
   // Vallas publicitarias a la derecha de la recta de meta y en la recta trasera
   for (const [s0, s1, d, paso] of [[-60, 190, -w - 11, 13], [2960, 3560, w + 12.5, 42]]) for (let s = s0, k = 2; s < s1; s += paso, k++) { const a = seccion(c, s, d), b = seccion(c, s + 8, d), za = alt(a.x, a.y), zb = alt(b.x, b.y), g = R['a' + (k * 7 % 6)]; if (d < 0) Q.placa([a.x, a.y], [b.x, b.y], za + .25, zb + .25, .95, g, true); else Q.placa([b.x, b.y], [a.x, a.y], zb + .25, za + .25, .95, g, true); for (const p of [a, b]) O.caja(p.x, p.y, alt(p.x, p.y) - .2, .09, .09, 1.3, a.r, '#6d7174'); }
   // Carteles de distancia antes de las frenadas fuertes, en el exterior de la curva
-  for (const t of c.curvas) { const kmh = t.radio < 95 ? 1 : 0; if (!kmh || ![1, 3, 6, 9, 12, 15, 16].includes(t.num)) continue; const larga = [1, 15].includes(t.num), sg = t.lado > 0 ? -1 : 1; for (const m of larga ? [300, 200, 100] : [100, 50]) { const s = t.ini + 12 - m, a = seccion(c, s, sg * (w + 3.4)), z = alt(a.x, a.y), nx = Math.cos(a.r + Math.PI / 2) * .42, ny = Math.sin(a.r + Math.PI / 2) * .42; Q.placa([a.x + nx, a.y + ny], [a.x - nx, a.y - ny], z + .45, z + .45, 1.06, R['p' + m]); O.caja(a.x + Math.cos(a.r) * .04, a.y + Math.sin(a.r) * .04, z + .42, .03, .86, 1.12, a.r, '#d5d3cc'); for (const e of [-.8, .8]) O.caja(a.x + nx * e, a.y + ny * e, z - .2, .06, .06, .8, a.r, '#8c9193'); } }
+  for (const t of c.curvas) { const kmh = t.radio < 95 ? 1 : 0; if (!kmh || ![1, 3, 6, 9, 12, 15, 16].includes(t.num)) continue; const larga = [1, 15].includes(t.num), sg = t.lado > 0 ? -1 : 1; for (const m of larga ? [300, 200, 100] : [100, 50]) { const s = t.ini + 12 - m, a = seccion(c, s, sg * (w + 3.4)), z = alt(a.x, a.y), nx = Math.cos(a.r + Math.PI / 2) * .42, ny = Math.sin(a.r + Math.PI / 2) * .42; Q.placa([a.x + nx, a.y + ny], [a.x - nx, a.y - ny], z + .45, z + .45, 1.06, R['p' + m]); O.caja(a.x + Math.cos(a.r) * .04, a.y + Math.sin(a.r) * .04, z + .42, .03, .86, 1.12, a.r, '#85888a'); for (const e of [-.8, .8]) O.caja(a.x + nx * e, a.y + ny * e, z - .2, .06, .06, .8, a.r, '#8c9193'); } }
   // Puestos de comisarios
   for (const t of c.curvas) { const l = t.lado > 0 ? 1 : 0, i = c.indice(t.ini + (t.fin - t.ini) * .3) | 0, f = Math.min(c.libre[l][i] - w - 2, (c.valla[l][i] || c.borde[l][i]) + 4.5); if (f < 9) continue; const p = c.punto(i, (l ? -1 : 1) * (w + f)), z = alt(p[0], p[1]), r = Math.atan2(c.ty[i], c.tx[i]); O.caja(p[0], p[1], z - .1, 1.8, 1.5, 2.2, r, '#e9e6de', '#d9632a'); O.caja(p[0], p[1], z + 2.1, 2.3, 2.0, .12, r, '#d9632a'); O.cilindro(p[0] + 1.6, p[1] + 1.0, z, .03, 3.4, '#cfd3d4', 5); }
   // Paddock: camiones, furgonetas, coches y carpas
@@ -108,9 +108,12 @@ function obras(c, O, Q, V) {
 
 /** Carril de boxes: cinta de asfalto con líneas laterales. */
 function calleBoxes(c) {
-  const p = c.pit, m = { pos: [], nor: [], uv: [], color: [], idx: [] }, W = c.anchoPit, cols = [[-W, 1], [-W + .14, 1], [-W + .16, 0], [0, 0], [W - .16, 0], [W - .14, 1], [W, 1]]; let s = 0;
+  // tramos de 2 m como mucho, para poder parar justo al borde de la pista: dentro de ella no se pinta nada
+  const p = [], w = c.datos.ancho / 2 + .02, o = {}; c.pit.forEach((q, i) => { if (i) { const a = c.pit[i - 1], n = Math.ceil(Math.hypot(q[0] - a[0], q[1] - a[1]) / 2); for (let k = 1; k < n; k++) p.push([a[0] + (q[0] - a[0]) * k / n, a[1] + (q[1] - a[1]) * k / n]); } p.push(q); });
+  const pisa = (x, y) => { c.proyectar(x, y, o, c.cercano(x, y, 60)); return Math.abs(o.d) < w; };
+  const m = { pos: [], nor: [], uv: [], color: [], idx: [] }, W = c.anchoPit, cols = [[-W, 1], [-W + .14, 1], [-W + .16, 0], [0, 0], [W - .16, 0], [W - .14, 1], [W, 1]]; let s = 0;
   p.forEach((q, i) => { const a = p[Math.max(0, i - 1)], b = p[Math.min(p.length - 1, i + 1)], L = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = -(b[1] - a[1]) / L, ny = (b[0] - a[0]) / L; if (i) s += Math.hypot(q[0] - p[i - 1][0], q[1] - p[i - 1][1]);
-    cols.forEach(([d, l]) => { const x = q[0] + nx * d, y = q[1] + ny * d; m.pos.push(x, c.altura(x, y) + .025, -y); m.nor.push(0, 1, 0); m.uv.push(s / 2, d / 2); m.color.push(...(l ? [9, 9, 8.5] : [2.5, 2.45, 2.3])); }); if (i) for (let j = 0; j + 1 < cols.length; j++) { const u = (i - 1) * cols.length + j, v = u + cols.length; m.idx.push(u, v, u + 1, u + 1, v, v + 1); } });
+    cols.forEach(([d, l]) => { const x = q[0] + nx * d, y = q[1] + ny * d; m.pos.push(x, c.altura(x, y) + .025, -y); m.nor.push(0, 1, 0); m.uv.push(s / 2, d / 2); m.color.push(...(l ? [9, 9, 8.5] : [2.5, 2.45, 2.3])); }); if (i) for (let j = 0; j + 1 < cols.length; j++) { const u = (i - 1) * cols.length + j, v = u + cols.length, P = m.pos; if (pisa((P[u * 3] + P[v * 3 + 3]) / 2, -(P[u * 3 + 2] + P[v * 3 + 5]) / 2)) continue; m.idx.push(u, v, u + 1, u + 1, v, v + 1); } });
   return { pos: new Float32Array(m.pos), nor: new Float32Array(m.nor), idx: new Uint32Array(m.idx), attrs: { uv: { t: 2, v: new Float32Array(m.uv) }, color: { t: 3, v: new Float32Array(m.color) } } };
 }
 
@@ -141,6 +144,6 @@ function vegetacion(c, atlas, fijo, cant, altM) {
     g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(NN, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I);
     // por losetas de 260 m para descartar lo que no se ve
     const G = new Map(); for (const a of L) { const k = Math.floor(a[0] / 260) + ',' + Math.floor(a[1] / 260); if (!G.has(k)) G.set(k, []); G.get(k).push(a); }
-    for (const A of G.values()) { const m = new THREE.InstancedMesh(g, mat, A.length); A.forEach((a, i) => { M.compose(new THREE.Vector3(a[0], a[2], -a[1]), q.setFromAxisAngle(up, a[5]), new THREE.Vector3(a[3] * a[4], a[3], a[3] * a[4])); m.setMatrixAt(i, M); m.setColorAt(i, col.setRGB(a[6], a[6], a[6] * .96)); }); m.computeBoundingSphere(); fijo(m, t > 0); }
+    for (const A of G.values()) { const m = new THREE.InstancedMesh(g, mat, A.length); A.forEach((a, i) => { M.compose(new THREE.Vector3(a[0], a[2], -a[1]), q.setFromAxisAngle(up, a[5]), new THREE.Vector3(a[3] * a[4], a[3], a[3] * a[4])); m.setMatrixAt(i, M); m.setColorAt(i, col.setRGB(a[6], a[6], a[6] * .96)); }); m.computeBoundingSphere(); fijo(m, t > 0); if (t < 2) m.userData.matas = A.length; }
   });
 }

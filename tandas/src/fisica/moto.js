@@ -93,14 +93,15 @@ export class Moto {
     this.reset(0, 0, 0, 0);
   }
 
-  /** Coloca la moto derecha en (x, y) mirando hacia rumbo (rad, 0 = este). */
-  reset(x, y, zSuelo, rumbo, v = 0, marcha = 1) {
+  /** Coloca la moto derecha en (x, y) mirando hacia rumbo (rad, 0 = este), sobre un suelo con esa pendiente (tanto por uno). */
+  reset(x, y, zSuelo, rumbo, v = 0, marcha = 1, pend = 0) {
     const f = this.f;
     this.u.fill(0); this.du.fill(0);
     const c = Math.cos(rumbo), s = Math.sin(rumbo);
-    this.p[0] = x + c * this.ref[0]; this.p[1] = y + s * this.ref[0]; this.p[2] = zSuelo + this.ref[1];
-    this.q[0] = Math.cos(rumbo / 2); this.q[1] = 0; this.q[2] = 0; this.q[3] = Math.sin(rumbo / 2);
-    this.u[0] = v * c; this.u[1] = v * s;
+    const a = -Math.atan(pend), ca = Math.cos(a), sa = Math.sin(a), h = this.ref[0] * ca + this.ref[1] * sa, c2 = Math.cos(a / 2), s2 = Math.sin(a / 2), c1 = Math.cos(rumbo / 2), s1 = Math.sin(rumbo / 2);
+    this.p[0] = x + c * h; this.p[1] = y + s * h; this.p[2] = zSuelo - this.ref[0] * sa + this.ref[1] * ca;
+    this.q[0] = c1 * c2; this.q[1] = -s1 * s2; this.q[2] = c1 * s2; this.q[3] = s1 * c2;
+    this.u[0] = v * c * ca; this.u[1] = v * s * ca; this.u[2] = -v * sa;
     this.u[9] = v / f.neumaticos.del.R; this.u[10] = v / f.neumaticos.tras.R;
     this.delta = 0; this.zf = f.susp.del.estatico; this.th = 0;
     this.we = Math.max(f.motor.ralenti * Math.PI / 30, this.u[10] * this.relacion(marcha));

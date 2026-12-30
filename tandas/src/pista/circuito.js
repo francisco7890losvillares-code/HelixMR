@@ -304,7 +304,7 @@ export class Circuito {
         mu = 0.93; tipo = 1; am = 0.0006;
       } else {
         const g0 = this.v(this.g0[l], o), g1 = this.v(this.g1[l], o);
-        if (g1 > g0 + 0.3 && f > g0 && f < g1) { mu = 0.52; tipo = 3; rr = 0.16; am = 0.011; fr = 0.75; } else { mu = 0.60; tipo = 2; rr = 0.045; am = 0.0075; fr = 0.8; }
+        if (g1 > g0 + 0.3 && f > g0 && f < g1) { mu = 0.52; tipo = 3; rr = 0.16; am = 0.011; fr = 0.75; } else { mu = 0.60; tipo = 2; rr = 0.075; am = 0.0075; fr = 0.8; }
         if (f < 1.2 + wp) { const u = suave(wp, 1.2 + wp, f); am *= u; mu = 0.72 + (mu - 0.72) * u; }
       }
       if (tipo >= 2 && this.enBoxes(px, py)) { mu = 0.96; tipo = 4; rr = 0.014; am = 0.0015; }

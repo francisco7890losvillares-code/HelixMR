@@ -372,7 +372,7 @@ N_P = norm((-.80, 0, .60)); ARR_P = norm(np.array([0, 0, 1.0]) - N_P * N_P[2]); 
 def cuadro():
     """Instrumentación TFT y soportes de la cúpula."""
     mar = (C_P, (0, -1, 0), ARR_P); T = redondea(Polygon([(-.082, -.040), (-.072, .046), (-.030, .054), (.030, .054), (.072, .046), (.082, -.040), (.040, -.052), (-.040, -.052)]), .010); v = redondea(box(-.0585, -.034, .0585, .038), .004)
-    M = chapa(T, -.030, -.002, '#121314', PLASTICO, .004, marco=mar) + chapa(T.difference(v), -.002, .0035, '#17181a', PLASTICO, .0015, marco=mar)
+    M = chapa(T, .030, .002, '#121314', PLASTICO, .004, marco=mar) + chapa(T.difference(v), .002, -.0035, '#17181a', PLASTICO, .0015, marco=mar)   # el espesor va hacia -N_P
     if (M.N.mean(1) @ N_P)[np.argmax(M.P.mean(1) @ N_P)] < 0: raise SystemExit('cuadro del revés')
     for s in (1, -1):
         for k in range(2): c = C_P + N_P * .0035 + np.array([0, s * .0695, 0]) + ARR_P * (-.012 + k * .022); M += cilindro(c, c + N_P * .003, .0055, '#26282b', PLASTICO, 14, bisel=.001)

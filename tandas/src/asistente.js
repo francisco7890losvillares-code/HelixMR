@@ -50,6 +50,7 @@ export class Asistente {
   paso(dt, ent, ctl, op) {
     const { m, guia } = this, V = Math.max(0, m.vel), g = ent.giro, inc = Math.abs(m.lean);
     if (op.guiado) guia.desvio = lleva(guia.desvio, -4.2 * g, 3.4, 3.4, dt);          // el jugador elige la línea; la moto la sigue
+    guia.ritmo = op.guiado ? 1 : op.asistida ? 0.93 : 0.96;                            // sin guía hace falta margen para corregir
     guia.mandos(dt, this.pide);
 
     // --- inclinación

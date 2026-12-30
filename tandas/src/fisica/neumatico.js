@@ -23,6 +23,8 @@ export function inversa(y) {
   return s * (INV[i] + (INV[i + 1] - INV[i]) * (a - i));
 }
 
+/** Balance térmico: parte del deslizamiento que se queda en la goma, histéresis y refrigeración. */
+export const CALOR = { desliza: 0.45, hist: 0.040, conv: 0.25, pista: 0.28, carcasa: 0.66 };
 const BANDA = 0.66; // ángulo (rad) del centro de las bandas laterales
 
 export class Neumatico {
@@ -108,19 +110,19 @@ export class Neumatico {
   termico(dt, V, Tpista, Taire) {
     const Fd = Math.hypot(this.Fx, this.Fy);
     // Potencia disipada: deslizamiento + histéresis de rodadura
-    const q = Math.min(Fd * this.vDes, 26000) * 0.62;
-    const hist = this.Fz * V * 0.0165;
+    const q = Math.min(Fd * this.vDes, 26000) * CALOR.desliza;
+    const hist = this.Fz * V * CALOR.hist;
     const w = this.peso, conv = 5.5 + 1.55 * Math.pow(V, 0.72);
     for (let i = 0; i < 3; i++) {
       const T = this.T[i];
       const flujo = w[i] * q + w[i] * hist * 0.6
-        - conv * (T - Taire) * 0.27
-        - w[i] * Math.min(1, V / 8) * 30 * (T - Tpista) * 0.33
+        - conv * (T - Taire) * CALOR.conv
+        - w[i] * Math.min(1, V / 8) * 30 * (T - Tpista) * CALOR.pista
         - 26 * (T - this.Tc);
       this.T[i] += dt * flujo / 620;
     }
     const m = (this.T[0] + this.T[1] + this.T[2]) / 3;
-    this.Tc += dt * ((26 * 3 * (m - this.Tc)) + hist * 0.9 - 5.5 * (this.Tc - Taire)) / 5200;
+    this.Tc += dt * ((26 * 3 * (m - this.Tc)) + hist * CALOR.carcasa - 6.5 * (this.Tc - Taire)) / 5200;
     const sobre = Math.max(0, m - this.p.tOpt - 18) / 30;
     this.desgaste = Math.min(1, this.desgaste + dt * q * (1 + sobre) * 2.4e-8);
   }
