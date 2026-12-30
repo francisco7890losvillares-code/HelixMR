@@ -1,0 +1,14 @@
+{
+  "name": "tandas",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Tandas: simulador de motos en circuito para el navegador",
+  "dependencies": {
+    "delaunator": "5.1.0",
+    "three": "0.188.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

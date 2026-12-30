@@ -1,0 +1,120 @@
+{
+  "id": "almeria",
+  "nombre": "Circuito de Almería",
+  "lugar": "Tabernas, Almería (España)",
+  "lat": 37.0897,
+  "lon": -2.2705,
+  "_paso": "Puntos (este, norte) en metros por los que pasa la vuelta, en el sentido de la marcha",
+  "paso": [
+    [
+      130,
+      -160
+    ],
+    [
+      0,
+      178
+    ],
+    [
+      260,
+      -60
+    ],
+    [
+      405,
+      -10
+    ],
+    [
+      500,
+      230
+    ],
+    [
+      600,
+      190
+    ],
+    [
+      705,
+      -170
+    ],
+    [
+      920,
+      -390
+    ],
+    [
+      1120,
+      -330
+    ],
+    [
+      1100,
+      -484
+    ],
+    [
+      500,
+      -440
+    ],
+    [
+      190,
+      -400
+    ]
+  ],
+  "meta": [
+    118,
+    -146
+  ],
+  "ancho": 12.0,
+  "suavizado": 60000,
+  "suavizado_local": [
+    {
+      "centro": [
+        1050,
+        -345
+      ],
+      "radio": 60,
+      "valor": 2500
+    },
+    {
+      "centro": [
+        195,
+        -405
+      ],
+      "radio": 60,
+      "valor": 5000
+    },
+    {
+      "centro": [
+        560,
+        205
+      ],
+      "radio": 170,
+      "valor": 900000
+    },
+    {
+      "centro": [
+        1165,
+        -350
+      ],
+      "radio": 120,
+      "valor": 600000
+    },
+    {
+      "centro": [
+        705,
+        -260
+      ],
+      "radio": 60,
+      "valor": 15000
+    }
+  ],
+  "suavizado_altura": 20,
+  "altura_limpiar": [
+    {
+      "desde": [
+        150,
+        -190
+      ],
+      "hasta": [
+        30,
+        -55
+      ]
+    }
+  ],
+  "peralte_max": 0.045
+}
