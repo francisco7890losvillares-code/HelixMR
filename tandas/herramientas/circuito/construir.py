@@ -338,6 +338,7 @@ def main():
                  z=b64(np.round((z - z0) * 1000).astype("<i4")), peralte=b64(np.round(bank * 1e5).astype("<i2")),
                  trazada=b64(np.round(race * 1000).astype("<i2"))),
         pit=[[round(v, 1) for v in q] for q in pit], edificios=edif, vias=vias, agua=agua, otras_pistas=otras, relieve=rel,
+        pavimento=cfg.get("pavimento", []), llanos=cfg.get("llanos", []),
         atribucion="Trazado: © colaboradores de OpenStreetMap (ODbL). Relieve: Copernicus DEM GLO-30, "
                    "© DLR e.V. 2010-2014 y © Airbus Defence and Space GmbH 2014-2018, proporcionado en el marco de COPERNICUS "
                    "por la Unión Europea y la ESA. Color del terreno: contiene datos modificados de Copernicus Sentinel 2024.")

@@ -171,7 +171,10 @@ export class Circuito {
   }
 
   /** Terreno natural (sin pista encima) ya ajustado a la altura del circuito. */
-  terreno(px, py) { return this.mdt(px, py) + this._corr(px, py) + 0.42 * ruido(px / 19, py / 19) + 0.9 * ruido(px / 53 + 5.5, py / 53) + 0.16 * ruido(px / 8.3, py / 8.3 + 3.3); }
+  terreno(px, py) {
+    let k = 1; for (const q of this.datos.llanos ?? []) k = Math.min(k, suave(q[2], q[3], Math.hypot(px - q[0], py - q[1])));
+    return this.mdt(px, py) + this._corr(px, py) + k * (0.42 * ruido(px / 19, py / 19) + 0.9 * ruido(px / 53 + 5.5, py / 53) + 0.16 * ruido(px / 8.3, py / 8.3 + 3.3));
+  }
 
   // ------------------------------------------------------------------ bordes
   /**
@@ -191,7 +194,10 @@ export class Circuito {
       }
       this.libre[l][i] = Math.max(8, lim); this.libre[l][(i + 1) % n] = this.libre[l][i];
     }
-    for (let l = 0; l < 2; l++) this.libre[l] = this._alisar(this.libre[l], 4, true);
+    for (let l = 0; l < 2; l++) { // sin saltos bruscos entre secciones vecinas (se cruzarían)
+      const f = this.libre[l] = this._alisar(this.libre[l], 4, true), h = this.L / n * 0.75;
+      for (let r = 0; r < 2; r++) { for (let i = 0; i < n; i++) f[(i + 1) % n] = Math.min(f[(i + 1) % n], f[i] + h); for (let i = n - 1; i >= 0; i--) f[i] = Math.min(f[i], f[(i + 1) % n] + h); }
+    }
     // Pianos: donde la trazada toca el borde (vértices y salidas)
     const w = this.datos.ancho / 2;
     for (let l = 0; l < 2; l++) {
@@ -212,7 +218,7 @@ export class Circuito {
       }
       const b = this._alisar(a, 8);
       for (let i = 0; i < n; i++) {
-        const lib = this.libre[l][i] - w, fin = Math.min(lib - 4, lib * 0.8, 7 + 26 * b[i]);
+        const lib = this.libre[l][i] - w, fin = Math.min(lib * 0.56 - 1.5, 7 + 26 * b[i]);
         this.g0[l][i] = 4.2 + 0.8 * Math.sin(i * 0.11 + l * 2); this.g1[l][i] = b[i] > 0.12 && fin > 6.5 ? fin : 0;
       }
       // extremos en punta, para que no acabe de golpe
