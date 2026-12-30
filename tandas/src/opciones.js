@@ -1,16 +1,30 @@
 /** Opciones del jugador, con tres niveles de ayudas ya preparados. */
-const CLAVE = 'tandas-opciones-1';
+import { AJUSTES } from './fisica/electronica.js';
+const CLAVE = 'tandas-opciones-2', ANTES = 'tandas-opciones-1';
 export const NIVELES = {
-  facil: { nombre: 'Fácil', texto: 'La moto sigue la trazada y frena sola si llegas pasado. Tú pones el gas y eliges por dónde ir.', op: { direccion: 'guiada', frenada: true, cambio: 'auto', abs: true, tc: 3, caballito: true, limite: true, linea: true } },
-  normal: { nombre: 'Normal', texto: 'Tú frenas, aceleras y llevas la dirección, con algo de ayuda para mantener la línea. ABS, control de tracción y límite de inclinación.', op: { direccion: 'asistida', frenada: false, cambio: 'auto', abs: true, tc: 2, caballito: true, limite: true, linea: true } },
-  pro: { nombre: 'Pro', texto: 'Pides la inclinación directamente, cambias a mano y sin red: si te pasas de tumbar, de freno o de gas, te caes.', op: { direccion: 'libre', frenada: false, cambio: 'manual', abs: true, tc: 1, caballito: true, limite: false, linea: false } }
+  facil: { nombre: 'Fácil', texto: 'La moto sigue la trazada y frena sola si llegas pasado. Tú pones el gas y eliges por dónde ir.', op: { direccion: 'guiada', frenada: true, cambio: 'auto', limite: true, linea: true }, el: { tc: 4, abs: 3, cab: 3, fm: 3, pot: 3 } },
+  normal: { nombre: 'Normal', texto: 'Tú frenas, aceleras y llevas la dirección, con algo de ayuda para mantener la línea y un límite de inclinación.', op: { direccion: 'asistida', frenada: false, cambio: 'auto', limite: true, linea: true }, el: { tc: 3, abs: 2, cab: 2, fm: 3, pot: 3 } },
+  pro: { nombre: 'Pro', texto: 'Pides la inclinación directamente, cambias a mano y sin red: si te pasas de tumbar, de freno o de gas, te caes.', op: { direccion: 'libre', frenada: false, cambio: 'manual', limite: false, linea: false }, el: { tc: 2, abs: 1, cab: 1, fm: 3, pot: 3 } }
 };
 const tactil = () => { try { return matchMedia('(pointer: coarse)').matches; } catch { return false; } };
-export function porDefecto() { const t = tactil(); return { nivel: t ? 'facil' : 'normal', ...NIVELES[t ? 'facil' : 'normal'].op, camara: 'tercera', calidad: 'auto', volumen: .8, telemetria: innerWidth > 1000, fantasma: true }; }
-export function carga() { const o = porDefecto(); try { const g = JSON.parse(localStorage.getItem(CLAVE)); if (g) for (const k in o) if (typeof g[k] === typeof o[k]) o[k] = g[k]; } catch { /* sin memoria local */ } return o; }
+export const ponNivel = (o, k) => Object.assign(o, NIVELES[k].op, NIVELES[k].el);
+export function porDefecto() { return { ...ponNivel({}, tactil() ? 'facil' : 'normal'), ajuste: 'tc', camara: 'tercera', calidad: 'auto', volumen: .8, telemetria: innerWidth > 1000, fantasma: true, marcador: 'completo', escalaHud: 1, zona: .09, curva: 1.3, vibra: true, pedales: 'der', colores: 'verde' }; }
+
+/** Opciones guardadas. Las de la primera versión tenían el ABS y el anticaballito de sí o no y el control de tracción de 0 a 3. */
+function lee() {
+  const g = JSON.parse(localStorage.getItem(CLAVE)); if (g) return g; const v = JSON.parse(localStorage.getItem(ANTES)); if (!v) return null;
+  const q = Object.keys(NIVELES).find(k => NIVELES[k].op.direccion === v.direccion && NIVELES[k].op.frenada === v.frenada && NIVELES[k].op.limite === v.limite), e = q ? NIVELES[q].el : { tc: [0, 1, 3, 4][v.tc] ?? 3, abs: v.abs ? 2 : 0, cab: v.caballito ? 2 : 0, fm: 3, pot: 3 };
+  return { ...v, ...e };
+}
+export function carga() {
+  const o = porDefecto(); try { const g = lee(); if (g) for (const k in o) if (typeof g[k] === typeof o[k]) o[k] = g[k]; } catch { /* sin memoria local */ }
+  for (const a of AJUSTES) o[a.id] = Math.max(a.min, Math.min(a.max, Math.round(o[a.id]) || 0)); return o;
+}
 export function guarda(o) { try { localStorage.setItem(CLAVE, JSON.stringify(o)); } catch { /* sin memoria local */ } }
-/** Nivel al que corresponden las ayudas puestas, o null si es una mezcla propia. */
-export const nivelDe = (o) => Object.keys(NIVELES).find(k => Object.entries(NIVELES[k].op).every(([a, b]) => o[a] === b)) ?? null;
+/** Nivel al que corresponden las ayudas puestas, o null si es una mezcla propia. La electrónica va aparte: se toca en marcha. */
+export const nivelDe = (o) => Object.keys(NIVELES).find(k => Object.entries(NIVELES[k].op).every(([a, b]) => o[a] === b || a === 'linea')) ?? null;
+/** ¿Lleva la electrónica tal como la trae su nivel? */
+export const deSerie = (o, k) => !!k && Object.entries(NIVELES[k].el).every(([a, b]) => o[a] === b);
 
 /** Calidad gráfica. «auto» elige según el aparato y luego la resolución se ajusta sola. */
 export const CALIDAD = {

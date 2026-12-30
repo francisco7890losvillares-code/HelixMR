@@ -12,16 +12,19 @@
 <canvas id="lienzo" aria-label="Vista del juego"></canvas>
 
 <div id="hud" hidden>
-  <div id="tiempos"><p id="t-vuelta">Vuelta de salida</p><p class="num" id="t-actual">Salida</p><p id="t-sectores"><i></i><i></i><i></i></p><p class="dos"><span>Mejor</span><b class="num" id="t-mejor">sin tiempo</b><em class="num" id="t-dif"></em></p><p class="dos"><span>Última</span><b class="num" id="t-ultima">sin tiempo</b></p></div>
-  <div id="plano"><canvas id="mapa"></canvas><p id="prox-curva"></p></div>
-  <canvas id="telemetria"></canvas><canvas id="inclinometro"></canvas><canvas id="cuadrante"></canvas>
+  <div id="tiempos"><p id="t-vuelta">Vuelta de salida</p><p class="num" id="t-actual">Salida</p><p id="t-sectores"><i></i><i></i><i></i></p><p class="dos"><span>Mejor</span><b class="num" id="t-mejor">sin tiempo</b></p><p class="dos"><span>Última</span><b class="num" id="t-ultima">sin tiempo</b></p></div>
+  <div id="delta" hidden><div id="d-barra"><i></i></div><b class="num" id="t-dif"></b></div>
+  <div id="plano"><canvas id="mapa"></canvas><p id="prox-curva"><svg id="c-flecha" viewBox="0 0 40 40" aria-hidden="true"><path/></svg><b id="c-num"></b><span id="c-dist"></span></p></div>
+  <canvas id="telemetria"></canvas>
+  <div id="instr"><p id="e-dice"></p><div id="col"><ul id="elec"></ul><canvas id="inclinometro"></canvas></div><canvas id="cuadrante"></canvas></div>
   <p id="aviso" role="status"></p><p id="pista"></p>
 </div>
 
 <div id="tactil" hidden>
   <div id="t-manillar"><div id="t-base"><span>◂</span><div id="t-pomo"></div><span>▸</span></div></div>
   <button id="t-freno" type="button">Freno</button><button id="t-gas" type="button">Gas</button>
-  <div id="t-botones"><button type="button" data-a="pausa">Pausa</button><button type="button" data-a="camara">Cámara</button><button type="button" data-a="recolocar">Volver a pista</button><button type="button" data-a="bajar" class="marcha">−</button><button type="button" data-a="subir" class="marcha">+</button></div>
+  <div id="t-elec"><button type="button" data-a="elMenos" aria-label="Bajar el nivel">−</button><button type="button" data-a="elSig" id="t-ajuste" aria-label="Siguiente ajuste de la electrónica"><b>TC</b><em class="num">3</em></button><button type="button" data-a="elMas" aria-label="Subir el nivel">+</button></div>
+  <div id="t-botones"><button type="button" data-a="pausa">Pausa</button><button type="button" data-a="camara">Cámara</button><button type="button" data-a="recolocar">Volver a pista</button><button type="button" data-a="bajar" class="marcha" aria-label="Bajar marcha">−</button><button type="button" data-a="subir" class="marcha" aria-label="Subir marcha">+</button></div>
 </div>
 
 <main id="menu" class="panel" hidden>
@@ -32,31 +35,21 @@
     <section><h2 id="l-nivel">Nivel</h2><div id="niveles" class="seg" role="radiogroup" aria-labelledby="l-nivel"></div><p id="t-nivel"></p></section>
     <section><h2 id="l-cam">Cámara</h2><div id="cams" class="seg" role="radiogroup" aria-labelledby="l-cam"></div></section>
     <div class="acciones primaria"><button id="salir-pista" class="principal" type="button">Salir a pista</button><button id="ver-demo" type="button">Ver una vuelta</button></div>
-    <div class="acciones menor"><button data-abre="controles" type="button">Controles</button><button data-abre="ajustes" type="button">Ajustes</button><button data-abre="creditos" type="button">Datos y créditos</button></div>
+    <div class="acciones menor"><button data-abre="ajustes" data-ficha="controles" type="button">Controles</button><button data-abre="ajustes" data-ficha="conduccion" type="button">Ajustes</button><button data-abre="creditos" type="button">Datos y créditos</button></div>
   </div>
 </main>
 
-<dialog id="pausa"><h2>En pausa</h2><div class="lista"><button id="seguir" class="principal" type="button">Seguir</button><button id="p-recolocar" type="button">Volver a la pista</button><button id="p-reiniciar" type="button">Empezar de nuevo</button><button data-abre="ajustes" type="button">Ajustes</button><button data-abre="controles" type="button">Controles</button><button id="p-completa" type="button">Pantalla completa</button><button id="p-menu" type="button">Salir al menú</button></div></dialog>
+<dialog id="pausa"><h2>En pausa</h2><div class="lista"><button id="seguir" class="principal" type="button">Seguir</button><button id="p-recolocar" type="button">Volver a la pista</button><button id="p-reiniciar" type="button">Empezar de nuevo</button><button data-abre="ajustes" data-ficha="electronica" type="button">Electrónica y ajustes</button><button data-abre="ajustes" data-ficha="controles" type="button">Controles</button><button id="p-completa" type="button">Pantalla completa</button><button id="p-menu" type="button">Salir al menú</button></div></dialog>
 
-<dialog id="ajustes"><h2>Ajustes</h2><div id="lista-ajustes"></div><button class="cierra principal" type="button">Hecho</button></dialog>
-
-<dialog id="controles"><h2>Controles</h2>
-  <div class="tabla"><table><thead><tr><th></th><th>Teclado</th><th>Mando</th></tr></thead><tbody>
-  <tr><th>Gas</th><td><kbd>↑</kbd> o <kbd>W</kbd></td><td>Gatillo derecho</td></tr>
-  <tr><th>Frenar</th><td><kbd>↓</kbd> o <kbd>S</kbd></td><td>Gatillo izquierdo</td></tr>
-  <tr><th>Freno trasero</th><td><kbd>Espacio</kbd></td><td>B</td></tr>
-  <tr><th>Inclinar</th><td><kbd>←</kbd> <kbd>→</kbd> o <kbd>A</kbd> <kbd>D</kbd></td><td>Stick izquierdo</td></tr>
-  <tr><th>Subir y bajar marcha</th><td><kbd>E</kbd> y <kbd>Q</kbd></td><td>A y X</td></tr>
-  <tr><th>Cambiar de cámara</th><td><kbd>C</kbd> o <kbd>1</kbd> a <kbd>4</kbd></td><td>Y</td></tr>
-  <tr><th>Mirar atrás</th><td><kbd>B</kbd></td><td>Pulsar un stick</td></tr>
-  <tr><th>Volver a la pista</th><td><kbd>R</kbd></td><td>Select</td></tr>
-  <tr><th>Línea de trazada</th><td><kbd>L</kbd></td><td>Cruceta arriba</td></tr>
-  <tr><th>Telemetría</th><td><kbd>T</kbd></td><td>Cruceta abajo</td></tr>
-  <tr><th>Quitar el marcador</th><td><kbd>H</kbd></td><td></td></tr>
-  <tr><th>Silencio</th><td><kbd>M</kbd></td><td></td></tr>
-  <tr><th>Pausa</th><td><kbd>Esc</kbd></td><td>Start</td></tr></tbody></table></div>
-  <p>En pantalla táctil, arrastra con el pulgar izquierdo para inclinar y pisa los pedales con el derecho. Si deslizas el dedo hacia abajo sobre un pedal, lo aflojas.</p>
-  <button class="cierra principal" type="button">Hecho</button></dialog>
+<dialog id="ajustes"><h2>Ajustes</h2><div id="a-fichas" role="tablist" aria-label="Ajustes"></div>
+  <div id="a-cuerpo">
+    <div id="a-conduccion" role="tabpanel" aria-labelledby="f-conduccion"></div>
+    <div id="a-electronica" role="tabpanel" aria-labelledby="f-electronica"><p id="e-como"></p></div>
+    <div id="a-controles" role="tabpanel" aria-labelledby="f-controles"><div id="c-disp" class="seg" role="radiogroup" aria-label="Dispositivo"></div><p class="c-estado" role="status"></p><p class="c-nota" role="status"></p><div class="c-lista"></div><div data-solo="b"></div><div data-solo="t"></div><button class="c-serie" type="button">Volver a los controles de serie</button><div class="c-espera" hidden><p role="status"></p><button class="c-quita" type="button">Dejar vacío</button><button class="c-cancela" type="button">Cancelar</button></div></div>
+    <div id="a-pantalla" role="tabpanel" aria-labelledby="f-pantalla"></div>
+    <div id="a-sonido" role="tabpanel" aria-labelledby="f-sonido"></div>
+  </div>
+  <div class="fijo"><button class="cierra principal" type="button">Hecho</button></div></dialog>
 
 <dialog id="creditos"><h2>Datos y créditos</h2><p id="atribucion"></p><p>Letra: Saira Condensed, de Omnibus-Type, con licencia OFL. Motor gráfico: three.js, con licencia MIT.</p><p>Proyecto de aficionado, sin relación con Kawasaki ni con el Circuito de Almería. La moto, el piloto y el entorno están modelados para este juego; los anunciantes del muro son inventados. La ficha usa datos de catálogo, y lo que el fabricante no publica (inercias, muelles, agarre de la goma) está estimado.</p><button class="cierra principal" type="button">Hecho</button></dialog>
 

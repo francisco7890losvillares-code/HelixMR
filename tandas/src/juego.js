@@ -22,6 +22,7 @@ import { Hud } from './ui/hud.js';
 import { Menu } from './ui/menu.js';
 import { Sonido } from './sonido/sonido.js';
 import { carga, calidad, guarda } from './opciones.js';
+import { AJUSTES, AJUSTE, BASE } from './fisica/electronica.js';
 
 const $ = (s) => document.querySelector(s), clamp = (x, a, b) => (x < a ? a : x > b ? b : x), suave = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, azar = (a = 1, b = 0) => b + Math.random() * a;
 const giroCorto = (a) => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
@@ -38,8 +39,8 @@ class Juego {
     this.F = new Moto3D(ZX6R, A, B, { fantasma: new THREE.MeshStandardMaterial({ color: 0x9fd2ff, emissive: 0x1d3a55, roughness: .5, alphaHash: true, opacity: .52 }) }); this.F.raiz.visible = false; e.add(this.F.raiz); this.mF = { q: [1, 0, 0, 0], p: [0, 0, 0], u: new Float64Array(11), delta: 0, zf: ZX6R.susp.del.estatico, th: 0, del: { giro: 0 }, tras: { giro: 0 }, gasEf: 0, frenoDelEf: 0, frenoTrasEf: 0, embrague: 1, ax: 0, cuerpo: [0, 0, 0], acople: 0, lean: 0, vel: 30 };
     this.m = new Moto(ZX6R); this.A = new Asistente(c, this.m); this.auto = new Autopiloto(c, this.m, 0.97); this.choques = new Choques(c, this.esc.obstaculos); this.cams = new Camaras(c, this.esc.altura); try { this.cams.calma = matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { /* sin preferencia */ }
     this.par = new Particulas(e); this.marcas = new Marcas(e); this.linea = new Linea(e, c, this.A.guia); this.visera = new Visera(e); this.crono = new Crono(c.L, 'tandas-almeria-zx6r-1'); this.cronoDemo = new Crono(c.L, null); this.sonido = new Sonido();
-    this.ctl = { gas: 0, frenoDel: 0, frenoTras: 0, lean: 0 }; this.pos = { s: 0, d: 0, i: 0 }; this.acu = 0; this.ms = 0; this.t = 0; this.estado = 'menu'; this.pausado = false; this.escala = 1; this.verHud = 0; this.pose = () => this._pose();
-    this.entrada = new Entrada((a) => this.pulsa(a)); this.entrada.tactil($('#tactil')); for (const b of document.querySelectorAll('#t-botones [data-a]')) b.addEventListener('click', () => this.pulsa(b.dataset.a));
+    this.ctl = { gas: 0, frenoDel: 0, frenoTras: 0, lean: 0 }; this.pos = { s: 0, d: 0, i: 0 }; this.acu = 0; this.ms = 0; this.t = 0; this.estado = 'menu'; this.pausado = false; this.escala = 1; this.pose = () => this._pose();
+    this.entrada = new Entrada((a) => this.pulsa(a), this.op); this.entrada.tactil($('#tactil')); for (const b of document.querySelectorAll('#tactil [data-a]')) b.addEventListener('click', () => this.pulsa(b.dataset.a));
     this.hud = new Hud(c, ZX6R); this.aplica(); this.menu = new Menu(this); this.tamano(); this.parrilla();
     await this.compila(av); this.dibuja(.016);
     addEventListener('resize', () => this.tamano()); document.addEventListener('visibilitychange', () => { if (document.hidden && this.estado === 'pista') this.pausa(); });
@@ -56,12 +57,13 @@ class Juego {
 
   // ------------------------------------------------------------------ opciones y tamaño
   aplica() {
-    const o = this.op, m = this.m, cal = calidad(this.apurado && o.calidad === 'auto' ? { calidad: 'baja' } : o); m.ayudas = { abs: o.abs, tc: o.tc, caballito: o.caballito, limite: o.limite, auto: o.cambio === 'auto' }; this.opA = { guiado: o.direccion === 'guiada', asistida: o.direccion === 'asistida', frenada: o.frenada, abs: o.abs }; this.sonido.vol = o.volumen; $('#telemetria').hidden = !o.telemetria; $('#tactil').classList.toggle('manual', o.cambio === 'manual'); if (!this.opA.guiado) this.A.guia.desvio = 0;
+    const o = this.op, m = this.m, cal = calidad(this.apurado && o.calidad === 'auto' ? { calidad: 'baja' } : o); m.ayudas = this.estado === 'demo' ? { ...BASE, limite: true, auto: true } : { tc: o.tc, abs: o.abs, cab: o.cab, fm: o.fm, pot: o.pot, limite: o.limite, auto: o.cambio === 'auto' }; this.opA = { guiado: o.direccion === 'guiada', asistida: o.direccion === 'asistida', frenada: o.frenada }; this.sonido.vol = o.volumen; this.hud.electronica(m.ayudas, o.ajuste);
+    $('#telemetria').hidden = !o.telemetria; $('#tactil').classList.toggle('manual', o.cambio === 'manual'); document.body.classList.toggle('zurdo', o.pedales === 'izq'); for (const k of ['esencial', 'nada']) $('#hud').classList.toggle(k, o.marcador === k); this.hud.mide(o, this.conTactil); if (!this.opA.guiado) this.A.guia.desvio = 0;
     if (cal.sombras !== this.cal.sombras) for (const [l, t] of [[this.sol.fija, cal.sombras > 1 ? 4096 : 2048], [this.sol.movil, cal.sombras > 1 ? 2048 : 1024]]) { l.shadow.mapSize.set(t, t); l.shadow.map?.dispose(); l.shadow.map = null; l.shadow.needsUpdate = true; }
     if (!this._pl || cal.plantas !== this.cal.plantas) { this._pl = true; this.esc.grupo.traverse(q => { if (q.userData.matas) q.count = Math.round(q.userData.matas * cal.plantas); }); this.sol.fija.shadow.needsUpdate = true; }
     if (cal.dpr !== this.cal.dpr || cal.escala !== this.cal.escala) this.escala = 1; this.cal = cal; if (this.menu) this.tamano();
   }
-  tamano() { const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight), px = Math.min(devicePixelRatio || 1, this.cal.dpr) * this.cal.escala * this.escala; this.r.setPixelRatio(px); this.r.setSize(w, h, false); this.cams.cam.aspect = w / h; this.cams.cam.updateProjectionMatrix(); }
+  tamano() { const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight), px = Math.min(devicePixelRatio || 1, this.cal.dpr) * this.cal.escala * this.escala; this.r.setPixelRatio(px); this.r.setSize(w, h, false); this.cams.cam.aspect = w / h; this.cams.cam.updateProjectionMatrix(); this.hud?.mide(this.op, this.conTactil); }
 
   /** Resolución dinámica: baja si no se llega a unos 50 fps y vuelve a subir si sobra. Si ni así, quita sombras finas y plantas. */
   mide(dt) {
@@ -79,19 +81,24 @@ class Juego {
   sombra(r) { const q = this.sol.movil.shadow.camera; q.left = q.bottom = -r; q.right = q.top = r; q.updateProjectionMatrix(); }
   gomas(d, t) { this.m.del.neu.reset(d); this.m.tras.neu.reset(t); }
   parrilla() { this.coloca(this.c.L - 13.6, 3.75, 0, 1); this.gomas(58, 64); }
-  entra(estado) { this.estado = estado; this.tEst = 0; this.pausado = false; this.cams.corta(); document.activeElement?.blur?.(); this.menu.muestra(estado === 'menu'); $('#hud').hidden = estado === 'menu'; this.entrada.suelta(); this.entrada.activo = estado !== 'menu'; if (estado !== 'pista') this.tactil(false); }
+  entra(estado) { this.estado = estado; this.tEst = 0; this.pausado = false; this.cams.corta(); clearTimeout(this._cola); document.activeElement?.blur?.(); this.menu.muestra(estado === 'menu'); $('#hud').hidden = estado === 'menu'; this.aplica(); this.entrada.suelta(); this.entrada.activo = estado !== 'menu'; if (estado !== 'pista') this.tactil(false); }
 
   sale() {
     this.sonido.arranca(); this.parrilla(); this.crono.reset(); this.hud.reinicia(); this.difs = []; this.entra('pista'); const t = this.entrada.modo === 'tactil' || (this.entrada.modo === 'teclado' && (() => { try { return matchMedia('(pointer: coarse)').matches; } catch { return false; } })()); this.tactil(t);
-    this.consejo(t ? 'Arrastra con el pulgar izquierdo para inclinar. Gas y freno, a la derecha.' : this.entrada.modo === 'mando' ? 'Gatillo derecho, gas. Izquierdo, freno. Stick para inclinar. Y cambia de cámara.' : 'Conduce con las flechas: arriba, gas; abajo, freno; a los lados, inclinar. C cambia de cámara.', 8000);
+    const b = (id) => this.boton(id), el = [b('elSig'), b('elMenos'), b('elMas')].every(Boolean);
+    if (t) this.consejos(`Arrastra con el pulgar ${this.op.pedales === 'izq' ? 'derecho' : 'izquierdo'} para inclinar. Gas y freno, al otro lado.`, 'Electrónica en marcha: toca el nombre para cambiar de ajuste, y − o + para bajarlo o subirlo.');
+    else this.consejos(`${b('gas') ?? 'Sin asignar'}, gas. ${b('freno') ?? 'Sin asignar'}, freno. ${b('izq') ?? 'Sin asignar'} y ${b('der') ?? 'sin asignar'}, inclinar.${b('camara') ? ` ${b('camara')} cambia de cámara.` : ''}`, el && `Electrónica en marcha: ${b('elSig')} elige el ajuste, y ${b('elMenos')} y ${b('elMas')} lo bajan y lo suben.`);
   }
+  /** Nombre de la tecla o del botón de una acción, según con qué se esté jugando. */
+  boton(id) { const e = this.entrada, p = e.modo === 'mando' ? e.ficha() : null; return e.con.nombre(id, p ? 'b' : 'k', p); }
+  consejos(...L) { clearTimeout(this._cola); const f = () => { const t = L.shift(); if (!t || this.estado === 'menu') return; this.consejo(t, 7000); this._cola = setTimeout(f, 7600); }; f(); }
   /** Coloca la moto rodando en s a la velocidad que lleva ahí el piloto automático. */
   lanza(s) { const v = this.auto.v[this.c.indice(s) | 0] * .96; let g = 1; while (g < 6 && v / .315 * this.m.relacion(g) * 9.549 > 12200) g++; this.coloca(s, null, v, g); }
-  demo() { this.sonido.arranca(); this.lanza(this.c.L - 210); this.gomas(60, 70); this.cronoDemo.reset(); this.hud.reinicia(); this.difs = []; this.entra('demo'); this.camDemo = 'tv'; this.tCam = 0; this.camFija = false; this.consejo(this.entrada.modo === 'teclado' ? 'Vuelta de demostración. C cambia de cámara y Esc vuelve al menú.' : 'Vuelta de demostración. Toca la pantalla para volver al menú.', 7000); }
+  demo() { this.sonido.arranca(); this.lanza(this.c.L - 210); this.gomas(60, 70); this.cronoDemo.reset(); this.hud.reinicia(); this.difs = []; this.entra('demo'); this.camDemo = 'tv'; this.tCam = 0; this.camFija = false; const c = this.boton('camara'); this.consejo(this.entrada.modo === 'tactil' ? 'Vuelta de demostración. Toca la pantalla para volver al menú.' : `Vuelta de demostración.${c ? ` ${c} cambia de cámara.` : ''} ${this.entrada.modo === 'mando' ? this.boton('pausa') ?? 'Esc' : 'Esc'} vuelve al menú.`, 7000); }
   alMenu() { this.entra('menu'); this.parrilla(); this.menu.pinta(); }
   pausa() { if (this.pausado || this.estado !== 'pista') return; this.pausado = true; this.entrada.suelta(); this.entrada.activo = false; this.menu.abre('pausa'); $('#seguir').focus(); }
   sigue() { const d = $('#pausa'); if (d.open) d.close(); this.pausado = false; this.tAnt = undefined; this.entrada.suelta(); this.entrada.activo = this.estado !== 'menu'; document.activeElement?.blur?.(); }
-  tactil(si) { this.conTactil = si; $('#tactil').hidden = !si; document.body.classList.toggle('tac', si); }
+  tactil(si) { const cambia = this.conTactil !== si; this.conTactil = si; $('#tactil').hidden = !si; document.body.classList.toggle('tac', si); if (cambia) this.hud.mide(this.op, si); }
   consejo(t, ms = 4000) { const e = $('#pista'); e.textContent = t; e.className = 'on'; clearTimeout(this._con); this._con = setTimeout(() => { e.className = ''; }, ms); }
 
   /** Vuelve a la trazada, rodando, en el último punto bueno. */
@@ -101,11 +108,19 @@ class Juego {
   ponCamara(id) { if (this.estado === 'demo') { this.camDemo = id; this.camFija = true; } else { this.op.camara = id; guarda(this.op); } this.cams.corta(); this.consejo(CAMARAS.find(q => q.id === id).nombre, 1300); }
 
   pulsa(a) {
-    const d = Menu.encima(); if (a === 'pausa' || a === 'atras') { if (d) { if (d.id === 'pausa') this.sigue(); else d.close(); } else if (a === 'pausa') { if (this.estado === 'demo') this.alMenu(); else this.pausa(); } return; }
-    if (a === 'silencio') { this.sonido.mudo = !this.sonido.mudo; if (this.estado !== 'menu') this.consejo(this.sonido.mudo ? 'Sin sonido' : 'Con sonido', 1300); return; } if (this.estado === 'menu' || this.pausado) return; const o = this.op;
-    if (a === 'camara') { const L = this.estado === 'demo' ? CAMARAS : CAMARAS.slice(0, 3), k = L.findIndex(q => q.id === this.camara); this.ponCamara(L[(k + 1) % L.length].id); } else if (/^cam\d/.test(a)) this.ponCamara(CAMARAS[+a[3]].id); else if (a === 'hud') { this.verHud = (this.verHud + 1) % 3; $('#hud').className = ['', 'minimo', 'nada'][this.verHud]; }
-    else if (a === 'telemetria' || a === 'linea') { o[a] = !o[a]; guarda(o); this.aplica(); } else if (this.estado === 'pista') { if (a === 'recolocar') this.recoloca(); else if (a === 'subir') this.m.cambiar(1); else if (a === 'bajar') this.m.cambiar(-1); }
+    const d = Menu.encima(), o = this.op, E = this.entrada;
+    if (a === 'mando') { const f = E.ficha(); this.menu?.mandos.estado(); if (f) { if (this.estado === 'pista') this.consejo('Mando conectado', 1800); } else if (E.modo === 'mando') { E.modo = 'teclado'; this.pausa(); } return; }
+    if (a === 'ficha+' || a === 'ficha-') { this.menu.ficha(a === 'ficha+' ? 1 : -1); return; } if (a === 'empieza') { if (d?.id === 'pausa') this.sigue(); else if (!d && this.estado === 'menu') this.sale(); return; }
+    if (a === 'pausa' || a === 'vuelve') { if (d) { if (d.id === 'pausa') this.sigue(); else d.close(); } else if (a === 'pausa') { if (this.estado === 'demo') this.alMenu(); else this.pausa(); } return; }
+    if (a === 'silencio') { this.sonido.mudo = !this.sonido.mudo; if (this.estado !== 'menu') this.consejo(this.sonido.mudo ? 'Sin sonido' : 'Con sonido', 1300); return; } if (this.estado === 'menu' || this.pausado) return;
+    if (a === 'camara') { const L = this.estado === 'demo' ? CAMARAS : CAMARAS.slice(0, 3), k = L.findIndex(q => q.id === this.camara); this.ponCamara(L[(k + 1) % L.length].id); }
+    else if (a === 'hud') { const L = ['completo', 'esencial', 'nada']; o.marcador = L[(L.indexOf(o.marcador) + 1) % 3]; guarda(o); this.aplica(); } else if (a === 'telemetria' || a === 'linea') { o[a] = !o[a]; guarda(o); this.aplica(); }
+    else if (this.estado === 'pista') { if (a === 'recolocar') this.recoloca(); else if (a === 'subir') this.m.cambiar(1); else if (a === 'bajar') this.m.cambiar(-1); else if (a === 'elMas' || a === 'elMenos') this.regla(a === 'elMas' ? 1 : -1); else if (a === 'elSig' || a === 'elAnt') this.elige(a === 'elSig' ? 1 : -1); else if (a.startsWith('el-')) this.elige(a.slice(3)); }
   }
+  /** Elige qué ajuste de la electrónica se toca: por su nombre o pasando al siguiente (±1). */
+  elige(q) { const o = this.op, k = AJUSTES.findIndex(a => a.id === o.ajuste), n = AJUSTES.length; o.ajuste = typeof q === 'string' ? q : AJUSTES[(k + q + n) % n].id; guarda(o); this.hud.electronica(this.m.ayudas, o.ajuste, 'elige'); this.sonido.nota(620, .05, .06); this.tEl = this.tV + 2.6; }
+  /** Sube o baja en marcha el ajuste elegido. Hace efecto en el acto y queda guardado. */
+  regla(d) { const o = this.op, a = AJUSTE[o.ajuste], v = clamp(o[a.id] + d, a.min, a.max), tope = v === o[a.id]; o[a.id] = this.m.ayudas[a.id] = v; guarda(o); this.hud.electronica(this.m.ayudas, a.id, tope ? 'tope' : 'cambia'); this.sonido.nota(tope ? 210 : 480 + 110 * v, tope ? .12 : .07, .09); this.tEl = this.tV + 2.6; }
 
   // ------------------------------------------------------------------ simulación
   _pose() { const m = this.m, R = m.R; return [m.p[0], m.p[1], m.p[2], Math.atan2(-R[1], R[4]), Math.asin(clamp(R[7], -1, 1)), Math.atan2(-R[6], R[8])]; }
@@ -133,7 +148,7 @@ class Juego {
     if (m.caida && !this.enCaida) { this.enCaida = true; this.tC = 0; this.M.suelta(m, this.escena); this.sombra(8); sonido.caida(); reloj.anula(); hud.aviso(MOTIVOS[m.motivo] ?? 'Al suelo', 'mal'); this.entrada.vibra(1, .8, 420); }
     if (this.enCaida) { this.tC += dt; if (this.tC > 3.8 || (this.tC > 2.2 && Math.hypot(m.u[0], m.u[1]) < .5)) this.recoloca(); }
     else {
-      const p = m.u[0] * c.tx[o.i] + m.u[1] * c.ty[o.i]; this.tContra = p < -2 && Math.abs(p) > .4 * V ? this.tContra + dt : 0; if (this.tContra > 1.6) { this.tContra = -6; this.consejo('Vas en sentido contrario. «Volver a pista» te da la vuelta (R).', 3500); }
+      const p = m.u[0] * c.tx[o.i] + m.u[1] * c.ty[o.i]; this.tContra = p < -2 && Math.abs(p) > .4 * V ? this.tContra + dt : 0; if (this.tContra > 1.6) { this.tContra = -6; const q = this.conTactil ? '«Volver a pista»' : this.boton('recolocar'); this.consejo(`Vas en sentido contrario.${q ? ` ${q} te da la vuelta.` : ''}`, 3500); }
       this.tAtasco = fuera > 1 && Math.abs(V) < 1.4 ? this.tAtasco + dt : 0; if (this.tAtasco > 3 || fuera > 85) { this.tAtasco = 0; this.consejo('De vuelta a la pista', 1800); this.recoloca(); }
     }
     if (m.marcha !== this.marchaAnt) { sonido.cambio(m.marcha > this.marchaAnt, m.rpm); this.marchaAnt = m.marcha; }
@@ -172,14 +187,14 @@ class Juego {
     if (menu) cams.paseo(cams.calma ? 0 : this.tV, M, m); else cams.actualiza(quieto ? 1e-4 : dt, id, m, M, this.pos.s, { atras: this.entrada.atras && this.estado === 'pista', sube: this.conTactil ? (cam.aspect < .9 ? .15 : id === 'tercera' ? .10 : .05) : 0 });   // con mandos táctiles, la moto un poco más arriba
     { const i = this.pos.i, u = m.u, e = menu || cams.calma ? 0 : 1 / 170; MOVIDO.value.set((u[0] * c.tx[i] + u[1] * c.ty[i]) * e, (u[1] * c.tx[i] - u[0] * c.ty[i]) * e, u[0] * e, u[1] * e); }
     this.fantasma(); this.sol.sigue(new THREE.Vector3(m.p[0], m.p[2] - .1, -m.p[1])); const h = this.lienzo.height; this.par.actualiza(quieto ? 0 : dt, h, cam.fov); this.marcas.actualiza(); this.linea.actualiza(this.pos.s, m.vel / this.A.guia.ritmo, !menu && this.op.linea && !m.caida && this.estado === 'pista'); this.visera.actualiza(dt, id === 'casco' && !m.caida, cam, m);
-    if ((this.tCu = (this.tCu ?? 1) + dt) > (dentroCasco ? .045 : .3)) { this.tCu = 0; const k = this.reloj; M.cuadro.pinta({ rpm: menu ? 0 : m.rpm, marcha: menu || (m.vel < .5 && m.gasEf < .05) ? 0 : m.marcha, kmh: Math.abs(m.vel) * 3.6, tiempo: k.corriendo ? mmss(k.t) : 'Almería', mejor: k.mejor ? mmss(k.mejor.t) : '', gas: m.gasEf, freno: m.frenoDelEf, tc: m.corteTC > .06 }); }
+    if ((this.tCu = (this.tCu ?? 1) + dt) > (dentroCasco ? .045 : .3)) { this.tCu = 0; const k = this.reloj; M.cuadro.pinta({ rpm: menu ? 0 : m.rpm, marcha: menu || (m.vel < .5 && m.gasEf < .05) ? 0 : m.marcha, kmh: Math.abs(m.vel) * 3.6, tiempo: k.corriendo ? mmss(k.t) : 'Almería', mejor: k.mejor ? mmss(k.mejor.t) : '', gas: m.gasEf, freno: m.frenoDelEf, ay: m.ayudas, ajuste: this.op.ajuste, toca: this.tV < (this.tEl ?? 0), corta: { tc: this.hud.tcOn, abs: this.hud.absOn, cab: this.hud.cabOn } }); }
     if (!menu) this.hud.actualiza(m, this.reloj, this.pos.s, this.op, this.fan); this.r.render(this.escena, cam);
     const dd = Math.hypot(cam.position.x - m.p[0], cam.position.y - m.p[2], cam.position.z + m.p[1]), vr = this.dAnt !== undefined && dt > 0 && this.idAnt === cams.iTV ? clamp((dd - this.dAnt) / dt, -90, 90) : 0; this.dAnt = dd; this.idAnt = cams.iTV; this.sonido.actualiza(dt, m, { cam: id, d: dd, vr, activo: !quieto && !document.hidden });
   }
 
   cuadro = (ahora) => {
-    if (this.manual) return; requestAnimationFrame(this.cuadro); const real = this.tAnt === undefined ? .016 : (ahora - this.tAnt) / 1000; if (this.pausado && ++this.nP % 8) return; if (!this.pausado) this.nP = 0; this.tAnt = ahora; const dt = clamp(real, 0, .1);
-    this.entrada.lee(); if (this.estado !== 'menu' && !this.pausado) this.simula(dt); this.dibuja(dt); this.mide(real);
+    if (this.manual) return; requestAnimationFrame(this.cuadro); this.entrada.lee(); this.menu.vivo(); const real = this.tAnt === undefined ? .016 : (ahora - this.tAnt) / 1000; if (this.pausado && ++this.nP % 8) return; if (!this.pausado) this.nP = 0; this.tAnt = ahora; const dt = clamp(real, 0, .1);
+    if (this.estado !== 'menu' && !this.pausado) { this.simula(dt); if (this.estado === 'pista') this.entrada.siente(this.m); } this.dibuja(dt); this.mide(real);
   };
 }
 

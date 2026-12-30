@@ -3,6 +3,7 @@
  * ayudas de conducción que estén puestas. No toca la física: sólo decide gas, frenos e inclinación.
  */
 import { Autopiloto } from './pista/autopiloto.js';
+import { ABS } from './fisica/electronica.js';
 
 const G = 9.81, clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 const suave = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -40,11 +41,11 @@ export class Asistente {
   teclas(dt, g, V) {
     this.dura = g !== 0 && g === this._g ? this.dura + dt : 0; this._g = g; if (!g) return 0; const nec = this.necesaria()[g > 0 ? 0 : 1];
     const base = Math.min(0.46 - 0.31 * suave(10, 60, V), Math.atan((0.34 + 0.55 * clamp(this.dura - 0.5, 0, 1.6)) * Math.max(V, 1.2) / G));   // despacio, sin volantazos
-    return g * Math.min(1.02, base + 1.12 * nec);
+    return g * Math.min(this.m.ayudas.limite ? 1.02 : Math.min(0.90, this.m.topeLean - 0.05), base + 1.12 * nec);       // una tecla no mide: sin límite, tampoco pide más de lo que hay
   }
 
   /**
-   * ent: { giro: -1..1 (+ derecha), analogico, gas, freno, tras } · op: { guiado, asistida, frenada, abs }
+   * ent: { giro: -1..1 (+ derecha), analogico, dedo (pantalla táctil), gas, freno, tras } · op: { guiado, asistida, frenada }
    * Rellena ctl { gas, frenoDel, frenoTras, lean }.
    */
   paso(dt, ent, ctl, op) {
@@ -64,13 +65,14 @@ export class Asistente {
     ctl.lean = this.obj; if (!op.guiado) guia.pide = this.obj;
 
     // --- gas y frenos
-    const dig = !ent.analogico; let gas = ent.gas, fre = ent.freno;
+    const dig = !ent.analogico; let gas = ent.gas, fre = ent.freno; if (m.ayudas.abs === 0 && (dig || ent.dedo)) fre *= 0.62;   // sin ABS, una tecla no estruja la maneta: volcaría siempre
+    if (m.ayudas.cab === 0 && (dig || ent.dedo)) gas *= 1 - clamp(2.4 * (-m.del.defl - 0.42) + 0.5 * Math.max(0, -m._cabeceo()) * suave(0.10, 0.4, -m.del.defl), 0, 1);   // ni deja el gas a fondo volcando hacia atrás
     this.gas = lleva(this.gas, gas, dig ? 4.2 : 12, dig ? 9 : 14, dt); this.freno = lleva(this.freno, fre, dig ? 4.5 : 12, dig ? 9 : 14, dt); this.tras = lleva(this.tras, ent.tras, 5, 9, dt);
     gas = this.gas; fre = this.freno;
     if (op.frenada && V > 8) { // frena y corta gas cuando se llega pasado a la curva
       const auto = this.pide.frenoDel; if (auto > 0.04 || guia.vObj < V - 0.8) { gas = Math.min(gas, this.pide.gas); fre = Math.max(fre, auto); }
     }
-    if (op.abs) fre *= 1 - 0.62 * clamp((inc - 0.30) / 0.55, 0, 1);                    // ABS de curva: tumbado reparte agarre
+    fre *= 1 - ABS.reparto[m.ayudas.abs] * clamp((inc - 0.30) / 0.55, 0, 1);           // ABS de curva: tumbado reparte agarre
     ctl.gas = fre > 0.05 ? 0 : gas; ctl.frenoDel = fre; ctl.frenoTras = Math.max(this.tras, fre * 0.26);
     return ctl;
   }

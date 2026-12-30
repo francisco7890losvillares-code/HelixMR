@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { parcheVertices } from './modelos.js';
 import { lienzoTextura } from './nucleo.js';
+import { AJUSTES } from '../fisica/electronica.js';
 
 const aT = (p, o = new THREE.Vector3()) => o.set(p[0], p[2], -p[1]);              // diseño → three
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x), mezcla = (a, b, t) => a + (b - a) * t, suave = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -18,17 +19,24 @@ function texturaGoma(aniso) {
   const o = { repetir: true, aniso }, a = lienzoTextura(W, H, g => pinta(g, '#3b3a39', '#070707', false), o), r = lienzoTextura(W, H, g => pinta(g, '#dddddd', '#ffffff', true), { ...o, srgb: false }); for (const t of [a, r]) { t.wrapT = THREE.ClampToEdgeWrapping; t.repeat.set(9, 1); } return [a, r];
 }
 
-/** Instrumentación TFT dibujada en un lienzo. */
+/** Pantalla TFT de la moto, dibujada en un lienzo: cuentavueltas, marcha, velocidad, tiempo y los cinco ajustes de la electrónica. */
 export class Cuadro {
-  constructor(ficha) { this.f = ficha; this.c = document.createElement('canvas'); this.c.width = 512; this.c.height = 312; this.g = this.c.getContext('2d'); this.t = new THREE.CanvasTexture(this.c); this.t.colorSpace = THREE.SRGBColorSpace; this.t.anisotropy = 4; this.pinta({ rpm: 0, marcha: 0, kmh: 0, tiempo: '', mejor: '', gas: 0, freno: 0, tc: 0 }); }
+  constructor(ficha) { this.f = ficha; this.c = document.createElement('canvas'); this.c.width = 640; this.c.height = 390; this.g = this.c.getContext('2d'); this.t = new THREE.CanvasTexture(this.c); this.t.colorSpace = THREE.SRGBColorSpace; this.t.anisotropy = 8; this.pinta({ rpm: 0, marcha: 0, kmh: 0, tiempo: '', mejor: '', gas: 0, freno: 0 }); }
   pinta(e) {
-    const g = this.g, W = 512, H = 312, M = this.f.motor, max = 17000, x0 = 22, L = W - 44, fr = clamp(e.rpm / max, 0, 1), zr = M.zonaRoja / max; g.fillStyle = '#05070a'; g.fillRect(0, 0, W, H);
-    for (let i = 0; i < 68; i++) { const k = i / 68, on = k < fr, a = Math.min(1, k / .55), h = 26 + 34 * a * a * (3 - 2 * a); g.fillStyle = k >= zr ? (on ? '#ff2a1c' : '#4a1410') : on ? (k > .72 ? '#ffd23a' : '#f2f5f7') : '#222a31'; g.fillRect(x0 + k * L, 74 - h, L / 68 - 2, h); }
-    g.fillStyle = '#93a0aa'; g.font = '700 17px Arial, sans-serif'; g.textAlign = 'center'; for (let k = 0; k <= 16; k += 2) g.fillText(k, x0 + k * 1000 / max * L, 93);
-    const cambio = e.rpm > M.subir - 500; g.fillStyle = cambio ? (e.rpm > M.subir ? '#ff2a1c' : '#ffd23a') : '#0e1419'; g.beginPath(); g.roundRect(20, 112, 124, 128, 12); g.fill(); g.fillStyle = cambio ? '#05070a' : e.marcha === 0 ? '#59e04a' : '#ffffff'; g.font = '900 122px Arial, sans-serif'; g.textBaseline = 'middle'; g.fillText(e.marcha === 0 ? 'N' : e.marcha, 82, 180);
-    g.textAlign = 'right'; g.fillStyle = '#ffffff'; g.font = '800 112px "Arial Narrow", Arial, sans-serif'; g.fillText(Math.round(e.kmh), 400, 178); g.textAlign = 'left'; g.font = '700 22px Arial, sans-serif'; g.fillStyle = '#93a0aa'; g.fillText('km/h', 412, 208); g.textBaseline = 'alphabetic';
-    g.fillStyle = '#7bd12e'; g.fillRect(412, 122 + 56 * (1 - e.gas), 14, 56 * e.gas); g.fillStyle = '#ff5a3c'; g.fillRect(434, 122 + 56 * (1 - e.freno), 14, 56 * e.freno); g.strokeStyle = '#3a444c'; g.lineWidth = 2; g.strokeRect(411, 121, 16, 58); g.strokeRect(433, 121, 16, 58);
-    g.fillStyle = '#0e1419'; g.fillRect(0, 254, W, 58); g.fillStyle = '#ffffff'; g.font = '700 34px Arial, sans-serif'; g.fillText(e.tiempo, 22, 294); g.fillStyle = '#7bd12e'; g.textAlign = 'right'; g.font = '700 26px Arial, sans-serif'; g.fillText(e.mejor, 490, 293); if (e.tc) { g.fillStyle = '#ffd23a'; g.textAlign = 'center'; g.font = '800 22px Arial, sans-serif'; g.fillText('KTRC', 482, 150); } this.t.needsUpdate = true;
+    const g = this.g, W = 640, H = 390, M = this.f.motor, max = 17000, x0 = 22, L = W - 44, fr = clamp(e.rpm / max, 0, 1), zr = M.zonaRoja / max, F = (w, n) => `${w} ${n}px "Tandas Cifras", "Saira Condensed", "Arial Narrow", Arial, sans-serif`, T = (w, n) => `${w} ${n}px "Saira Condensed", "Arial Narrow", Arial, sans-serif`; g.textBaseline = 'alphabetic';
+    const f = g.createLinearGradient(0, 0, 0, H); f.addColorStop(0, '#0b1014'); f.addColorStop(1, '#030507'); g.fillStyle = f; g.fillRect(0, 0, W, H);
+    // cuentavueltas: barra que crece hacia la zona roja
+    const alto = (k) => { const a = Math.min(1, k / .62); return 30 + 50 * a * a * (3 - 2 * a); }; for (let i = 0; i < 85; i++) { const k = i / 85, on = k < fr, h = alto(k); g.fillStyle = k >= zr ? (on ? '#ff2a1c' : '#4c1511') : on ? (k > .74 ? '#ffc022' : '#f4f7f9') : '#1c252c'; g.fillRect(x0 + k * L, 94 - h, L / 85 - 1.6, h); }
+    g.textAlign = 'center'; for (let k = 0; k <= 16; k += 2) { g.fillStyle = k * 1000 >= M.zonaRoja ? '#ff6a58' : '#8d9aa4'; g.font = F(600, 22); g.fillText(k, x0 + k * 1000 / max * L, 116); }
+    // marcha y velocidad
+    const cambio = e.rpm > M.subir - 500; g.fillStyle = cambio ? (e.rpm > M.subir ? '#ff2a1c' : '#ffc022') : '#131b21'; g.beginPath(); g.roundRect(22, 132, 132, 156, 12); g.fill(); g.fillStyle = cambio ? '#05070a' : e.marcha === 0 ? '#59e04a' : '#ffffff'; g.font = e.marcha === 0 ? T(800, 158) : F(800, 158); g.fillText(e.marcha === 0 ? 'N' : e.marcha, 88, 266);
+    g.textAlign = 'right'; g.fillStyle = '#ffffff'; g.font = F(800, 150); g.fillText(Math.round(e.kmh), 408, 260); g.fillStyle = '#8d9aa4'; g.font = T(700, 25); g.fillText('km/h', 408, 287);
+    // tiempo, mejor vuelta, freno y gas
+    g.textAlign = 'left'; g.fillStyle = '#ffffff'; g.font = /\d/.test(e.tiempo) ? F(800, 42) : T(800, 40); g.fillText(e.tiempo, 436, 168); g.fillStyle = '#7bd12e'; g.font = F(600, 28); g.fillText(e.mejor, 436, 202);
+    for (const [y, v, c] of [[222, e.freno, '#ff4a35'], [256, e.gas, '#8fdc34']]) { g.fillStyle = '#1c252c'; g.fillRect(436, y, 182, 22); g.fillStyle = c; g.fillRect(436, y, 182 * clamp(v, 0, 1), 22); }
+    // electrónica
+    const n = AJUSTES.length, w = (L - (n - 1) * 6) / n; AJUSTES.forEach((a, i) => { const x = x0 + i * (w + 6), sel = a.id === e.ajuste, toca = sel && e.toca, corta = e.corta?.[a.id]; g.fillStyle = toca ? '#8fdc34' : corta ? '#ffc022' : '#131b21'; g.fillRect(x, 306, w, 66); if (sel && !toca) { g.fillStyle = '#8fdc34'; g.fillRect(x, 366, w, 6); } const osc = toca || corta; g.textAlign = 'left'; g.fillStyle = osc ? '#05070a' : '#aeb9c1'; g.font = T(700, 30); g.fillText(a.sigla, x + 10, 350); g.textAlign = 'right'; g.fillStyle = osc ? '#05070a' : '#ffffff'; g.font = F(800, 46); g.fillText(e.ay?.[a.id] ?? '', x + w - 11, 356); });
+    this.t.needsUpdate = true;
   }
 }
 

@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x), suave = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), ang = (a) => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
-export const CAMARAS = [{ id: 'tercera', nombre: 'Tercera persona' }, { id: 'casco', nombre: 'Dentro del casco' }, { id: 'manillar', nombre: 'Manillar' }, { id: 'tv', nombre: 'Televisión' }];
+export const CAMARAS = [{ id: 'tercera', nombre: 'Tercera persona', corto: 'Tercera' }, { id: 'casco', nombre: 'Dentro del casco', corto: 'Casco' }, { id: 'manillar', nombre: 'Manillar' }, { id: 'tv', nombre: 'Televisión' }];
 
 export class Camaras {
   constructor(circuito, altura) {

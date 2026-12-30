@@ -12,6 +12,7 @@
  */
 import { Neumatico, inversa } from './neumatico.js';
 import { Regulador } from './regulador.js';
+import { TC, ABS, CAB, RETIENE, SUAVIZA, POTENCIA, BASE } from './electronica.js';
 
 const G = 9.81, N = 11;
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
@@ -89,7 +90,7 @@ export class Moto {
     this.M = new Float64Array(N * N); this.Q = new Float64Array(N); this.du = new Float64Array(N);
     this.u = new Float64Array(N); this.p = new Float64Array(3); this.q = new Float64Array([1, 0, 0, 0]);
     this.R = new Float64Array(9);
-    this.ayudas = { abs: true, tc: 2, caballito: true, limite: true, auto: true };
+    this.ayudas = { ...BASE, limite: true, auto: true };      // niveles de electronica.js y ayudas de juego
     this.reset(0, 0, 0, 0);
   }
 
@@ -480,7 +481,11 @@ export class Moto {
     if (Fz < 0) Fz = 0; else if (Fz > 14000) Fz = 14000;
     r.Fz = Fz;
     // Con el control de límite puesto, la goma perdona: al pasarse del pico de agarre no se desploma
-    const red = this.ayudas.limite && !this.caida ? 1 + 0.24 * suave(0.92, 1.45, r.neu.rho) : 1;
+    let red = 1;
+    if (this.ayudas.limite && !this.caida) {
+      const k = r.neu.kappa, p = r === this.tras ? TC.perdona[this.ayudas.tc] : ABS.perdona[this.ayudas.abs], usa = suave(0.008, 0.03, r === this.tras ? k : -k);
+      red = 1 + 0.24 * (1 + (p - 1) * usa) * suave(0.92, 1.45, r.neu.rho);
+    }
     const t = r.neu.fuerzas(Fz, Vx, r.Vsx, r.Vsy, r.caida, S.mu * red, dt);
     // suelos blandos: resistencia al hundirse la rueda
     r.F[0] = t.Fx * xx + t.Fy * yx + Fz * nx;
@@ -502,18 +507,18 @@ export class Moto {
     const inc = Math.abs(this.lean);
     let corte = 0;
     if (ay.tc > 0 && V > 2) {
-      const obj = [0, 0.14, 0.095, 0.06][ay.tc] * (1 - 0.35 * Math.min(1, inc / 0.95));
-      corte = Math.max(0, tr.neu.kappa - obj) * 7 + (tr.neu.kappa > 0.015 ? Math.max(0, tr.neu.rho - [9, 1.9, 1.55, 1.25][ay.tc] + (ay.limite ? 0.25 : 0)) * 0.7 : 0);
+      const obj = TC.desliza[ay.tc] * (1 - 0.35 * Math.min(1, inc / 0.95));
+      corte = Math.max(0, tr.neu.kappa - obj) * TC.fuerza[ay.tc] + (tr.neu.kappa > 0.015 ? Math.max(0, tr.neu.rho - TC.agarre[ay.tc] + (ay.limite ? 0.25 : 0)) * 0.7 : 0);
     }
     corte = Math.min(0.96, corte);
     this.corteTC += (corte - this.corteTC) * Math.min(1, dt / (corte > this.corteTC ? 0.012 : 0.13));
-    // Anticaballitos: deja la rueda delantera a unos centímetros del suelo
+    // Anticaballitos: según el nivel, deja la rueda en el suelo, a unos centímetros o a un palmo
     corte = 0;
-    if (ay.caballito && V > 1.5) {
-      const alza = Math.max(0, -de.defl), sube = -this._cabeceo();
-      if (de.Fz < 220) corte = clamp(5.5 * (alza - 0.03) + 0.9 * sube * (1 - de.Fz / 220), 0, 0.95);
+    if (ay.cab > 0 && V > 1.5) {
+      const alza = Math.max(0, -de.defl), sube = -this._cabeceo(), h = CAB.alza[ay.cab];
+      if (de.Fz < 220) corte = clamp(5.5 * (alza - h) + 0.9 * sube * (1 - de.Fz / 220) * suave(0.35 * h - 0.03, h, alza), 0, 0.95);
       // al tumbar o levantar la moto hace falta apoyo delante para dirigirla: se recorta gas hasta tenerlo
-      const pide = 260 * suave(0.10, 0.35, inc) + 3200 * Math.max(0, Math.abs(this.refLean - this.lean) - 0.06) + 260 * suave(0.35, 1.1, Math.abs(this.refRate));
+      const pide = CAB.carga[ay.cab] + CAB.guia[ay.cab] * (260 * suave(0.10, 0.35, inc) + 3200 * Math.max(0, Math.abs(this.refLean - this.lean) - 0.06) + 260 * suave(0.35, 1.1, Math.abs(this.refRate)));
       this.FzDir += (de.Fz - this.FzDir) * Math.min(1, dt / 0.05); corte = Math.max(corte, clamp((pide - this.FzDir) / 900, 0, 0.9));
     }
     this.corteCab += (corte - this.corteCab) * Math.min(1, dt / (corte > this.corteCab ? 0.015 : 0.09));
@@ -522,19 +527,19 @@ export class Moto {
     // Retención controlada: tumbado, un hilo de gas evita que el freno motor saque la rueda trasera
     if (ay.tc > 0 && inc > 0.45 && V > 6) {
       const s = suave(0.45, 0.85, inc) * clamp(0.55 + (tr.neu.rho - 0.8) * 1.6, 0.3, 1.5) * (0.4 + 0.6 * clamp(this.rpm / 12000, 0, 1));
-      gas = Math.max(gas, 0.135 * s);
+      gas = Math.max(gas, 0.135 * s * SUAVIZA[ay.fm]);
     }
-    if (ay.tc > 0 && V > 6 && inc > 0.08) gas = Math.max(gas, clamp((-tr.neu.kappa - 0.045) * 7, 0, 0.32));
+    if (ay.tc > 0 && V > 6 && inc > 0.08) gas = Math.max(gas, clamp((-tr.neu.kappa - 0.045) * 7, 0, 0.32) * SUAVIZA[ay.fm]);
 
     // Limitador y ralentí
     const rpm = this.rpm;
     if (rpm > mo.corte) this.limitador = true; else if (rpm < mo.corte - 250) this.limitador = false;
     if (this.limitador) gas = 0;
     if (rpm < mo.ralenti + 200 && !this.caida) gas = Math.max(gas, clamp((mo.ralenti + 200 - rpm) / 600, 0, 0.5));
-    this.gasEf += (gas - this.gasEf) * Math.min(1, dt / 0.018);
-    const lleno = tabla(mo.curva, rpm), freno = -(mo.freno[0] + mo.freno[1] * rpm / 1000);
+    this.gasEf += (gas - this.gasEf) * Math.min(1, dt / (gas > this.gasEf ? POTENCIA.retardo[ay.pot] : 0.018));
+    const lleno = tabla(mo.curva, rpm) * POTENCIA.par[ay.pot], freno = -(mo.freno[0] + mo.freno[1] * rpm / 1000) * RETIENE[ay.fm];
     // El par no es lineal con el puño: a bajo régimen el motor llena antes
-    const g = Math.pow(this.gasEf, 0.75 + 0.45 * Math.min(1, rpm / 12000));
+    const g = Math.pow(this.gasEf, 0.75 + 0.45 * Math.min(1, rpm / 12000) + POTENCIA.puno[ay.pot]);
     const Te = this.parMotor = freno * (1 - g) * clamp((rpm - 700) / 900, 0, 1) + lleno * g;
 
     // Embrague automático: al salir patina manteniendo el motor en la zona buena hasta que
@@ -575,11 +580,11 @@ export class Moto {
 
     // Frenos: ABS por deslizamiento y control para que no se levante la rueda trasera
     let Tf = this.caida ? 0 : clamp(ctl.frenoDel, 0, 1) * f.frenos.del, Tr = this.caida ? 0 : clamp(ctl.frenoTras, 0, 1) * f.frenos.tras;
-    if (ay.abs) {
+    if (ay.abs > 0) {
       for (const r of [de, tr]) {
-        const obj = (r === de ? 0.095 : 0.10) * (1 - 0.3 * Math.min(1, inc / 0.95)), k = -r.neu.kappa;
+        const obj = ABS.desliza[ay.abs] * (1 - 0.3 * Math.min(1, inc / 0.95)), k = -r.neu.kappa;
         let q = 1;
-        if (V > 2.5 && r.Fz > 0) q = clamp(1 - (k - obj) * 9 - Math.max(0, r.neu.rho - 1.7) * (k > 0.02 ? 0.8 : 0), 0.04, 1);
+        if (V > 2.5 && r.Fz > 0 && (r === de || ABS.tras[ay.abs])) q = clamp(1 - (k - obj) * 9 - Math.max(0, r.neu.rho - 1.7) * (k > 0.02 ? 0.8 : 0), 0.04, 1);
         r.abs += (q - r.abs) * Math.min(1, dt / (q < r.abs ? 0.008 : 0.11));
       }
       Tf *= de.abs; Tr *= tr.abs;
@@ -588,14 +593,14 @@ export class Moto {
         const R = this.R, c = de.c, cz = this._cg;
         const hx = R[0], hy = R[3], hh = 1 / Math.max(0.2, Math.hypot(hx, hy));
         const dx = ((c[0] - cz[0]) * hx + (c[1] - cz[1]) * hy) * hh, dz = Math.max(0.3, cz[2] - c[2]);
-        const lim = (this.m * G * 0.985 * dx / dz) * de.r - 260 * Math.max(0, this._cabeceo()) - Math.max(0, 90 - tr.Fz) * 1.2;
+        const lim = (this.m * G * ABS.alza[ay.abs] * dx / dz) * de.r - 260 * Math.max(0, this._cabeceo()) - Math.max(0, 90 - tr.Fz) * 1.2;
         // en pleno cambio de dirección la moto se aligera: menos freno
         const agil = 1 - 0.6 * suave(0.7, 1.7, Math.abs(this.leanRate)) * (tr.Fz < 500 ? 1 : 0.4);
         Tf = Math.min(Tf, Math.max(60, lim) * agil * (1 - 0.30 * suave(0.10, 0.50, inc)));
         // ABS en curva: reserva agarre para el apoyo lateral que pide la inclinación
         if (inc > 0.12) {
           const muF = de.neu.mu * Math.min(this.FzMed, de.Fz * 1.1), y = Math.min(1, this.pideF / Math.max(1, muF));
-          Tf = Math.min(Tf, Math.max(20, 0.82 * muF * Math.sqrt(Math.max(0, 1 - (y / 0.92) ** 2)) * de.r));
+          Tf = Math.min(Tf, Math.max(20, ABS.curva[ay.abs] * muF * Math.sqrt(Math.max(0, 1 - (y / 0.92) ** 2)) * de.r));
         }
       }
       // tumbado, el freno entra progresivo para que la horquilla cargue la rueda antes de pedirle nada
@@ -652,12 +657,12 @@ export class Moto {
   /** Suaviza la inclinación pedida para que sea alcanzable por una moto de verdad. */
   _referencia(dt, ctl, V) {
     let tope = 1.02;
-    if (this.ayudas.limite) { // no pide más inclinación de la que aguanta la goma en ese suelo
+    { // inclinación que aguanta la goma en ese suelo; con el límite puesto, el piloto no pide más
       const usa = (r) => Math.min(0.9, Math.abs(r.neu.Fx) / Math.max(200, r.neu.mu * r.Fz));
       const a = this.del.neu.mu * Math.sqrt(1 - usa(this.del) ** 2), b = this.tras.neu.mu * Math.sqrt(1 - usa(this.tras) ** 2);
       const bl = (this.del.suelo.mu < 0.8 || this.tras.suelo.mu < 0.8 ? 0.70 : 0.915) * (1 - 0.22 * suave(0.98, 1.35, Math.max(this.del.neu.rho, this.tras.neu.rho * 0.9)));       // en tierra, mucho más derecho
       const t = Math.atan(bl * Math.min(this.del.Fz > 80 ? a : 9, this.tras.Fz > 80 ? b : 9, 1.62)) * 1.02;
-      this.topeLean += (t - this.topeLean) * Math.min(1, dt / (t < this.topeLean ? 0.10 : 0.25)); tope = Math.min(tope, this.topeLean);
+      this.topeLean += (t - this.topeLean) * Math.min(1, dt / (t < this.topeLean ? 0.10 : 0.25)); if (this.ayudas.limite) tope = Math.min(tope, this.topeLean);
     }
     let obj = this.caida ? this.lean : clamp(ctl.lean, -tope, tope);
     const w = 4.6, vmax = 1.55 - 0.65 * suave(35, 75, V), amax = 9.5 - 4 * suave(35, 75, V);

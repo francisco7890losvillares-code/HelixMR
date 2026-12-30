@@ -1,5 +1,6 @@
 import { Moto } from '../src/fisica/moto.js';
 import { ZX6R } from '../src/motos/zx6r.js';
+import { NADA } from '../src/fisica/electronica.js';
 const g = 180 / Math.PI, DT = 0.001;
 const plano = (mu = 1, tipo = 0, rug = 0) => (x, y, S) => { S.z = rug * (Math.sin(x * 2.1) * Math.sin(y * 1.7 + 1) + .5 * Math.sin(x * 5.3 + y)); S.nx = 0; S.ny = 0; S.nz = 1; S.mu = mu; S.tipo = tipo; S.rr = tipo ? 0.12 : 0.015; };
 const nueva = (v, m, ay = {}) => { const b = new Moto(ZX6R); Object.assign(b.ayudas, ay); b.reset(0, 0, 0, 0, v, m); b.del.neu.reset(85); b.tras.neu.reset(88); return b; };
@@ -22,7 +23,7 @@ corre('gas a fondo desde parado', nueva(0, 1), 4, () => ({ gas: 1 }), plano());
 corre('baches 15 mm a 45°', nueva(35, 4), 5, (t) => ({ lean: 45 / g, gas: .4 }), plano(1, 0, 0.0075));
 corre('grava a 100 km/h recto y girando', nueva(28, 3), 5, (t) => ({ lean: t > 1 ? 15 / g : 0 }), plano(0.55, 3, 0.02));
 console.log('--- sin ayudas');
-const sin = { abs: false, tc: 0, caballito: false, limite: false };
+const sin = { ...NADA, limite: false };
 corre('frenada a tope a 45° sin ABS', nueva(35, 4, sin), 5, (t) => ({ lean: 45 / g, frenoDel: t > 2 ? 0.8 : 0, gas: t < 2 ? .35 : 0 }), plano(), 200);
 corre('gas a fondo a 45° en 2ª sin TC', nueva(20, 2, sin), 5, (t) => ({ lean: 45 / g, gas: t > 2 ? 1 : .25 }), plano(), 200);
 corre('gas a fondo desde parado sin anticaballitos', nueva(0, 1, sin), 4, () => ({ gas: 1 }), plano(), 250);
