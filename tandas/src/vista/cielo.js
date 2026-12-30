@@ -18,7 +18,14 @@ const GLSL = /* glsl */`
       vec3 cn = mix(vec3(.72, .78, .86), vec3(1.25, 1.18, 1.08), clamp(.45 + .8 * (fbm(p * 1.05 + 3.1 + uSol.xz * .10) - f) * -4. + .3 * g, 0., 1.));
       c = mix(c, cn, n);
     }
-    if (d.y < 0.) { vec3 s = vec3(.33, .26, .185) * 1.05; c = mix(bruma, uSuelo > .5 ? s : bruma, smoothstep(0., -.10, d.y)); }
+    if (uSuelo > .5) {
+      // Para los reflejos: asfalto debajo, tierra clara más lejos y la línea de montes en el horizonte
+      float az = atan(d.z, d.x), monte = .030 + .060 * vn(vec2(az * 1.9 + 20., 3.)) + .022 * vn(vec2(az * 6.5 + 50., 8.)), sol = .55 + .45 * smoothstep(-.6, .9, dot(normalize(vec3(d.x, 0., d.z)), -normalize(vec3(uSol.x, 0., uSol.z))));
+      vec3 asf = vec3(.098, .096, .097), tierra = vec3(.40, .315, .225), cerro = mix(vec3(.21, .185, .155), bruma, .30) * sol;
+      float pista = smoothstep(-.085, -.16, d.y + .030 * vn(vec2(az * 3.1 + 7., 1.)));
+      vec3 s = mix(tierra, asf, pista); s = mix(s, vec3(.62, .60, .56), .55 * smoothstep(-.150, -.140, d.y) * smoothstep(-.118, -.128, d.y));
+      c = d.y < 0. ? mix(s, cerro, smoothstep(-.035, 0., d.y)) : mix(cerro, c, smoothstep(monte - .012, monte + .006, d.y));
+    } else if (d.y < 0.) c = bruma;
     c += vec3(1., .93, .80) * uDisco * smoothstep(.99985, .99996, m) * 60.;
     gl_FragColor = vec4(c, 1.);
     #include <tonemapping_fragment>

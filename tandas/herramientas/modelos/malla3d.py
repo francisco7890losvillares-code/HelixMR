@@ -11,22 +11,40 @@ import shapely
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 from mathutils.geometry import delaunay_2d_cdt
-from scipy.interpolate import CubicSpline, PchipInterpolator
+from scipy.interpolate import BSpline, CubicSpline, PchipInterpolator
 from shapely import affinity
 from shapely.geometry import LineString, MultiPolygon, Point, Polygon, box
 from shapely.ops import unary_union
 
-# Materiales: (rugosidad, metal, barniz)
-PINTURA = (0.42, 0.0, 1.0)
-PLASTICO = (0.62, 0.0, 0.0)
-PLASTICO_BRILLO = (0.30, 0.0, 0.35)
-GOMA = (0.88, 0.0, 0.0)
-ALUMINIO = (0.38, 1.0, 0.0)
-ACERO = (0.26, 1.0, 0.0)
-CROMO = (0.12, 1.0, 0.0)
-FUNDIDO = (0.58, 0.75, 0.0)      # pieza metálica pintada o arenada
-CUERO = (0.55, 0.0, 0.12)
-TELA = (0.9, 0.0, 0.0)
+# Materiales: (rugosidad, metal, barniz, acabado). El acabado es un relieve fino que dibuja el propio juego
+# (ver src/vista/modelos.js): no cuesta triángulos y se desvanece con la distancia.
+LISO, ESCAMA, CARBONO, FUNDICION, CEPILLADO, GRANO, CUERO_FINO, TEJIDO, TORNEADO, PANAL = range(10)
+PINTURA = (0.40, 0.0, 1.0, LISO)
+METALIZADA = (0.42, 0.55, 1.0, ESCAMA)
+PLASTICO = (0.62, 0.0, 0.0, GRANO)
+PLASTICO_LISO = (0.50, 0.0, 0.0, LISO)
+PLASTICO_BRILLO = (0.30, 0.0, 0.35, LISO)
+FIBRA = (0.45, 0.25, 1.0, CARBONO)
+GOMA = (0.88, 0.0, 0.0, TEJIDO)
+ALUMINIO = (0.38, 1.0, 0.0, CEPILLADO)
+ANODIZADO = (0.34, 0.92, 0.0, CEPILLADO)
+ACERO = (0.26, 1.0, 0.0, LISO)
+INOX = (0.30, 1.0, 0.0, TORNEADO)
+CROMO = (0.10, 1.0, 0.0, LISO)
+FUNDIDO = (0.52, 0.55, 0.0, FUNDICION)      # pieza metálica pintada o arenada
+TITANIO = (0.33, 1.0, 0.0, CEPILLADO)
+CUERO = (0.55, 0.0, 0.12, CUERO_FINO)
+TELA = (0.9, 0.0, 0.0, TEJIDO)
+
+
+class Tinta(str):
+    """Color que el juego puede cambiar según la decoración elegida: lleva el número de su ranura."""
+    def __new__(cls, h, ranura): o = str.__new__(cls, h); o.ranura = ranura; return o
+
+
+def _mat(m):
+    """Material con cinco campos: rugosidad, metal, barniz, acabado y ranura de color."""
+    m = tuple(np.asarray(m, float).ravel()); return np.array(m + (0.0,) * (5 - len(m)))
 
 
 def hexa(h):
@@ -40,14 +58,14 @@ def norm(v):
 
 
 class Malla:
-    """P, N: (T,3,3) · C: (T,3,3) color sRGB · M: (T,3) rugosidad, metal, barniz · U: (T,3,2)"""
+    """P, N: (T,3,3) · C: (T,3,3) color sRGB · M: (T,5) rugosidad, metal, barniz, acabado, ranura · U: (T,3,2)"""
 
     def __init__(self, P=None, N=None, C=None, M=None, U=None):
         z = np.zeros((0, 3, 3))
         self.P = z if P is None else P
         self.N = z if N is None else N
         self.C = z if C is None else C
-        self.M = np.zeros((0, 3)) if M is None else M
+        self.M = np.zeros((0, 5)) if M is None else M
         self.U = np.zeros((len(self.P), 3, 2)) if U is None else U
 
     def __len__(self): return len(self.P)
@@ -79,8 +97,8 @@ class Malla:
 
     def pinta(self, color=None, mat=None, donde=None):
         k = slice(None) if donde is None else donde
-        if color is not None: self.C[k] = hexa(color) if isinstance(color, str) else color
-        if mat is not None: self.M[k] = mat
+        if color is not None: self.C[k] = hexa(color) if isinstance(color, str) else color; self.M[k, 4] = getattr(color, 'ranura', 0)
+        if mat is not None: self.M[k, :4] = _mat(mat)[:4]
         return self
 
 
@@ -117,7 +135,8 @@ def de_indices(V, F, color, mat, ang=38, U=None, N=None):
     elif ang <= 0: Nc = np.repeat(n[:, None], 3, 1)
     else: Nc = normales(P, n, ang)
     col = hexa(color) if isinstance(color, str) else np.asarray(color, float)
-    return Malla(P, Nc, np.broadcast_to(col, P.shape).copy(), np.broadcast_to(np.array(mat, float), (len(P), 3)).copy(), None if U is None else np.asarray(U, float)[T])
+    M = np.tile(_mat(mat), (len(P), 1)); M[:, 4] = getattr(color, 'ranura', M[0, 4] if len(M) else 0)
+    return Malla(P, Nc, np.broadcast_to(col, P.shape).copy(), M, None if U is None else np.asarray(U, float)[T])
 
 
 def normales(P, n, ang):
@@ -289,6 +308,63 @@ def seccionada(estaciones, nu, nv, color, mat, ang=45, tenso=False, tapa=(False,
     return M
 
 
+# ---------------------------------------------------------------- superficies de carrocería
+def _base_bs(n, k, u):
+    k = min(k, n - 1); t = np.r_[np.zeros(k), np.linspace(0, 1, n - k + 1), np.ones(k)]; return BSpline.design_matrix(np.clip(u, 0, 1 - 1e-12), t, k).toarray()
+
+
+def jaula(filas, nu, nv, quiebros=(), r=.003, picos=(), k=3, nf=5):
+    """Superficie suave guiada por una jaula de control (filas, columnas, 3): pasa por el borde y se acerca al resto.
+    quiebros = filas donde hay arista viva (redondeada con radio r) · picos = columnas donde el contorno hace esquina.
+    Devuelve la rejilla (v, u, 3), con v a lo largo de las filas."""
+    C = np.asarray(filas, float); m, c = C.shape[:2]; nd = 90; w = np.linspace(0, 1, nd); cu = [0, *sorted(picos), c - 1]
+    D = [np.einsum('uk,mkd->mud', _base_bs(b - a + 1, k, w), C[:, a:b + 1]) for a, b in zip(cu[:-1], cu[1:])]; D = np.concatenate([D[0]] + [q[:, 1:] for q in D[1:]], 1)
+    s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(D, axis=1), axis=2).mean(0))]; co = [s[i * (nd - 1)] for i in range(len(cu))]; us = np.concatenate([[0.0]] + [np.linspace(a, b, max(2, int(round((b - a) / s[-1] * (nu - 1)))) + 1)[1:] for a, b in zip(co[:-1], co[1:])])
+    G = np.stack([np.interp(us, s, D[i, :, d]) for i in range(m) for d in range(3)], 0).reshape(m, 3, -1).transpose(0, 2, 1); n = G.shape[1]
+    cv = [0, *sorted(quiebros), m - 1]; Q = [np.einsum('vk,kud->vud', _base_bs(b - a + 1, k, w), G[a:b + 1]) for a, b in zip(cv[:-1], cv[1:])]; S = [np.concatenate([np.zeros((1, n)), np.cumsum(np.linalg.norm(np.diff(q, axis=0), axis=2), 0)]) for q in Q]; tot = sum(x[-1].mean() for x in S); sal = []
+    for j, (q, x) in enumerate(zip(Q, S)):
+        L = x[-1]; ra = np.minimum(r, .32 * L) if j else 0 * L; rb = np.minimum(r, .32 * L) if j < len(Q) - 1 else 0 * L; ns = max(3, int(round(L.mean() / tot * nv)) + 1); t = np.linspace(0, 1, ns)[:, None]; X = ra + (L - ra - rb) * t
+        T = np.stack([np.stack([np.interp(X[:, i], x[:, i], q[:, i, d]) if L[i] > 1e-9 else np.full(ns, q[0, i, d]) for d in range(3)], 1) for i in range(n)], 1)
+        if j:
+            a, e, b = sal[-1][-1], G[cv[j]], T[0]
+            sal.append(np.stack([(1 - h) ** 2 * a + 2 * h * (1 - h) * e + h * h * b for h in np.linspace(0, 1, nf + 2)[1:-1]]))
+        sal.append(T)
+    return np.concatenate(sal)
+
+
+def _soldadas(V, F):
+    """Normal por vértice (ponderada por área), soldando los que coinciden."""
+    _, inv = np.unique(np.round(V * 2e5).astype(np.int64), axis=0, return_inverse=True); inv = inv.ravel(); n = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]); S = np.zeros((inv.max() + 1, 3)); i = inv[F]
+    for q in range(3): np.add.at(S, i[:, q], n)
+    return norm(S)[inv]
+
+
+def panel(P, color, mat=PINTURA, esp=.0035, labio=.0018, centro=False, fuera=None, sin=(), canto=None, nl=3):
+    """Pieza de carenado a partir de una rejilla: cara exterior y canto redondeado que vuelve hacia dentro.
+    centro = la primera fila está en el plano de simetría (se cierra con su reflejo) · sin = bordes sin canto ('v0','v1','u0','u1')."""
+    P = np.asarray(P, float)
+    if centro: P = np.concatenate([(P[1:] * [1, -1, 1])[::-1], P])
+    m, n = P.shape[:2]; I = np.arange(m * n).reshape(m, n); q = np.stack([I[:-1, :-1], I[1:, :-1], I[1:, 1:], I[:-1, 1:]], -1).reshape(-1, 4); F = np.concatenate([q[:, [0, 1, 2]], q[:, [0, 2, 3]]]); V = P.reshape(-1, 3)
+    ar = np.linalg.norm(np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]), axis=1); F = F[ar > 1e-12]; N = _soldadas(V, F); c = np.array([V[:, 0].mean(), 0, V[:, 2].mean()]) if fuera is None else np.asarray(fuera, float)
+    if ((V - c) * N).sum() < 0: F = F[:, ::-1]; N = -N
+    lu = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=1), axis=2).mean(0))]; lv = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=2).mean(1))]; U = np.stack(np.meshgrid(lu / lu[-1], lv / lv[-1]), -1).reshape(-1, 2); M = de_indices(V, F, color, mat, U=U, N=N)
+    if esp <= 0: return M
+    lados = {'v0': I[0], 'u1': I[:, -1], 'v1': I[-1, ::-1], 'u0': I[::-1, 0]}; b = np.concatenate([lados[k][:-1] for k in ('v0', 'u1', 'v1', 'u0')]); quita = np.concatenate([np.full(len(lados[k]) - 1, k in sin) for k in ('v0', 'u1', 'v1', 'u0')])
+    p = V[b]; w = np.linalg.norm(np.roll(p, -1, 0) - p, axis=1) > 1e-7; b, quita = b[w], quita[w]; p, n0 = V[b], N[b]; e = norm(norm(np.roll(p, -1, 0) - p) + norm(p - np.roll(p, 1, 0))); t = norm(np.cross(e, n0)); cen = V[I[m // 2, n // 2]]
+    dentro = V[np.array([I[min(max(i // n, 1), m - 2), min(max(i % n, 1), n - 2)] for i in b])] - p; t = t * np.where((t * dentro).sum(1) > 0, -1.0, 1.0)[:, None]
+    an = np.linspace(0, np.pi / 2, nl + 1); R = [p + t * labio * np.sin(a) - n0 * labio * (1 - np.cos(a)) for a in an] + [p + t * labio - n0 * esp]; Nr = [norm(n0 * np.cos(a) + t * np.sin(a)) for a in an] + [t]
+    k = len(b); W = np.concatenate(R); NW = np.concatenate(Nr); i = np.arange(k); j = (i + 1) % k; ok = ~quita; i, j = i[ok], j[ok]; f = np.concatenate([np.stack([i + a * k, j + a * k, j + (a + 1) * k, i + (a + 1) * k], 1) for a in range(len(R) - 1)]); g = np.concatenate([f[:, [0, 1, 2]], f[:, [0, 2, 3]]])
+    nf = np.cross(W[g[:, 1]] - W[g[:, 0]], W[g[:, 2]] - W[g[:, 0]]); g[(nf * NW[g[:, 0]]).sum(1) < 0] = g[(nf * NW[g[:, 0]]).sum(1) < 0][:, ::-1]; return M + de_indices(W, g, canto or color, mat, N=NW, U=np.tile(U[b], (len(R), 1)))
+
+
+def apoya(m, o, d, lejos=3.0):
+    """Primer punto de la malla que encuentra el rayo o + t·d, y su normal interpolada."""
+    if not hasattr(m, '_arbol'): m._arbol = BVHTree.FromPolygons([tuple(p) for p in m.P.reshape(-1, 3)], [tuple(t) for t in np.arange(len(m) * 3).reshape(-1, 3)], all_triangles=True)
+    d = norm(d); h = m._arbol.ray_cast(Vector(o), Vector(d), lejos)
+    if h[0] is None: raise ValueError(f'el rayo {o} → {d} no encuentra la malla')
+    p = np.array(h[0]); T = m.P[h[2]]; w = np.linalg.solve(np.vstack([T.T, np.ones(3)])[:3] + 1e-12 * np.eye(3), p) if abs(np.linalg.det(T.T)) > 1e-9 else np.ones(3) / 3; n = norm(w @ m.N[h[2]]); return p, n if n @ d < 0 else -n
+
+
 # ---------------------------------------------------------------- texto y calcas
 _fuentes = {}
 def texto(cad, alto, fuente='/usr/share/fonts/opentype/inter/Inter-ExtraBold.otf', inclina=0.0, ancho=1.0, espacio=0.0):
@@ -317,9 +393,12 @@ def texto(cad, alto, fuente='/usr/share/fonts/opentype/inter/Inter-ExtraBold.otf
 
 
 def estampa(m, pol, marco, color, mat=None, cos_min=0.15, prof=None):
-    """Corta la malla con un dibujo proyectado y pinta lo que queda dentro. marco = (origen, eje_u, eje_v)."""
-    o, u, v = [np.asarray(q, float) for q in marco]; u, v = norm(u), norm(v); w = np.cross(u, v); X = m.P - o; UV = np.stack([X @ u, X @ v], -1); Z = X @ w
-    a, b, c, d = pol.bounds; g = np.cross(m.P[:, 1] - m.P[:, 0], m.P[:, 2] - m.P[:, 0]); n = norm(g) @ w
+    """Corta la malla con un dibujo proyectado y pinta lo que queda dentro. marco = (origen, eje_u, eje_v), o 'uv' para
+    dibujar en las coordenadas propias del panel (0..1 a lo largo y a lo alto)."""
+    if isinstance(marco, str): UV = m.U.copy(); Z = np.zeros(UV.shape[:2]); n = np.ones(len(m)); a, b, c, d = pol.bounds; prof = None
+    else:
+        o, u, v = [np.asarray(q, float) for q in marco]; u, v = norm(u), norm(v); w = np.cross(u, v); X = m.P - o; UV = np.stack([X @ u, X @ v], -1); Z = X @ w
+        a, b, c, d = pol.bounds; g = np.cross(m.P[:, 1] - m.P[:, 0], m.P[:, 2] - m.P[:, 0]); n = norm(g) @ w
     k = (UV[:, :, 0].max(1) > a) & (UV[:, :, 0].min(1) < c) & (UV[:, :, 1].max(1) > b) & (UV[:, :, 1].min(1) < d) & (n > cos_min)
     if prof is not None: k &= (Z.max(1) > prof[0]) & (Z.min(1) < prof[1])
     T = shapely.polygons(UV); shapely.prepare(pol); toca = np.zeros(len(m), bool); toca[k] = shapely.intersects(pol, T[k]); den = np.zeros(len(m), bool); den[toca] = shapely.contains(pol, T[toca]); par = np.flatnonzero(toca & ~den)
@@ -327,13 +406,14 @@ def estampa(m, pol, marco, color, mat=None, cos_min=0.15, prof=None):
     for i in par:
         t = UV[i]; A = np.array([[t[0, 0], t[1, 0], t[2, 0]], [t[0, 1], t[1, 1], t[2, 1]], [1, 1, 1]])
         if abs(np.linalg.det(A)) < 1e-14: L.append(m.filtra([i])); continue
+        giro_uv = 1 if np.linalg.det(A) > 0 else -1      # el dibujo en 'uv' puede ir reflejado: se conserva el sentido de la cara
         Ai = np.linalg.inv(A); inter = T[i].intersection(pol); rest = T[i].difference(pol)
         for gg, dentro in ((inter, True), (rest, False)):
             for q in poligonos(gg):
                 if q.area < 1e-12: continue
                 q = shapely.geometry.polygon.orient(q); tr = [np.asarray(z.exterior.coords)[:3] for z in shapely.constrained_delaunay_triangles(q).geoms]
                 if not tr: continue
-                tr = np.array(tr); s = (tr[:, 1, 0] - tr[:, 0, 0]) * (tr[:, 2, 1] - tr[:, 0, 1]) - (tr[:, 1, 1] - tr[:, 0, 1]) * (tr[:, 2, 0] - tr[:, 0, 0]); tr[s < 0] = tr[s < 0][:, ::-1]
+                tr = np.array(tr); s = (tr[:, 1, 0] - tr[:, 0, 0]) * (tr[:, 2, 1] - tr[:, 0, 1]) - (tr[:, 1, 1] - tr[:, 0, 1]) * (tr[:, 2, 0] - tr[:, 0, 0]); tr[s * giro_uv < 0] = tr[s * giro_uv < 0][:, ::-1]
                 B = np.concatenate([tr, np.ones((*tr.shape[:2], 1))], -1) @ Ai.T; h = Malla(B @ m.P[i], norm(B @ m.N[i]), B @ m.C[i], np.repeat(m.M[i:i + 1], len(tr), 0), B @ m.U[i])
                 if dentro: h.pinta(color, mat)
                 L.append(h)
@@ -358,42 +438,57 @@ def corta(m, f, color=None, mat=None, eps=1e-6):
 # ---------------------------------------------------------------- oclusión y exportación
 _ao = {}
 def _ao_trozo(rg):
-    a, b = rg; P, N, D, giros, arbol, alcance, sesgo = (_ao[k] for k in ('P', 'N', 'D', 'g', 'arbol', 'alcance', 'sesgo')); A = np.zeros(b - a)
+    a, b = rg; P, N, D, giros, arbol, alcance, sesgo = (_ao[k] for k in ('P', 'N', 'D', 'g', 'arbol', 'alcance', 'sesgo')); A = np.zeros((b - a, 2))
     for i in range(a, b):
-        B = base(N[i]); c, s = np.cos(giros[i]), np.sin(giros[i]); d = np.stack([D[:, 0] * c - D[:, 1] * s, D[:, 0] * s + D[:, 1] * c, D[:, 2]], 1) @ B.T; o = Vector(P[i] + N[i] * sesgo); luz = 0
+        B = base(N[i]); c, s = np.cos(giros[i]), np.sin(giros[i]); d = np.stack([D[:, 0] * c - D[:, 1] * s, D[:, 0] * s + D[:, 1] * c, D[:, 2]], 1) @ B.T; o = Vector(P[i] + N[i] * sesgo); luz = sale = 0
         for w in d:
-            h = arbol.ray_cast(o, Vector(w), alcance); luz += 1 if h[0] is None else h[3] / alcance * 0.9
-        A[i - a] = luz / len(D)
+            h = arbol.ray_cast(o, Vector(w), 4.0)
+            if h[0] is None: luz += 1; sale += 1
+            else: luz += min(1.0, h[3] / alcance * .9)
+        A[i - a] = luz / len(D), sale
     return A
 
 
-def oclusion(m, estorbos, rayos=40, alcance=0.40, sesgo=0.0015, semilla=3):
-    """Luz ambiente (0..1) de cada esquina, lanzando rayos contra el conjunto de estorbos (en 4 procesos)."""
+def oclusion(m, estorbos, rayos=40, alcance=0.40, sesgo=0.0015, semilla=3, visible=False):
+    """Luz ambiente (0..1) de cada esquina, lanzando rayos contra el conjunto de estorbos (en 4 procesos).
+    Con visible=True devuelve también qué caras tienen alguna salida al exterior."""
     import multiprocessing as mp
     q = np.concatenate([np.round(m.P.reshape(-1, 3) * 1e3), np.round(m.N.reshape(-1, 3) * 4)], 1).astype(np.int64); _, pri, inv = np.unique(q, axis=0, return_index=True, return_inverse=True); P, N = m.P.reshape(-1, 3)[pri], m.N.reshape(-1, 3)[pri]
     E = unir(*estorbos); arbol = BVHTree.FromPolygons([tuple(p) for p in E.P.reshape(-1, 3)], [tuple(t) for t in np.arange(len(E) * 3).reshape(-1, 3)], all_triangles=True)
     k = np.arange(rayos); r = np.sqrt((k + .5) / rayos); a = k * 2.399963; D = np.stack([r * np.cos(a), r * np.sin(a), np.sqrt(1 - r * r)], 1); _ao.update(P=P, N=N, D=D, g=np.random.default_rng(semilla).random(len(P)) * 6.283, arbol=arbol, alcance=alcance, sesgo=sesgo)
-    c = np.linspace(0, len(P), 17).astype(int)
-    with mp.get_context('fork').Pool(4) as pool: A = np.concatenate(pool.map(_ao_trozo, list(zip(c[:-1], c[1:]))))
-    return A[inv.ravel()].reshape(-1, 3)
+    c = np.linspace(0, len(P), 33).astype(int)
+    with mp.get_context('fork').Pool(4) as pool: A = np.concatenate(pool.map(_ao_trozo, list(zip(c[:-1], c[1:])), chunksize=1))
+    A = A[inv.ravel()].reshape(-1, 3, 2)
+    if not visible: return A[..., 0]
+    ve = A[..., 1].sum(1) > 0; largo = np.linalg.norm(m.P - np.roll(m.P, 1, 1), axis=2).max(1); dud = np.flatnonzero(~ve & (largo > .010)); T = m.P[dud]      # una cara grande puede asomar por el centro aunque sus esquinas queden tapadas
+    if len(dud):
+        n = norm(np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])); W = np.array([(1, 1, 1), (4, 1, 1), (1, 4, 1), (1, 1, 4), (1, 1, 0), (0, 1, 1), (1, 0, 1)], float); W /= W.sum(1, keepdims=True); P = np.einsum('wk,tkd->twd', W, T).reshape(-1, 3); _ao.update(P=P, N=np.repeat(n, len(W), 0), g=np.random.default_rng(semilla + 1).random(len(P)) * 6.283, D=D[::2]); c = np.linspace(0, len(P), 33).astype(int)
+        with mp.get_context('fork').Pool(4) as pool: B = np.concatenate(pool.map(_ao_trozo, list(zip(c[:-1], c[1:])), chunksize=1))
+        ve[dud] = B[:, 1].reshape(len(dud), -1).sum(1) > 0
+    return A[..., 0], ve
+
+
+def _octa(N):
+    """Normal en dos enteros de 16 bits (proyección octaédrica)."""
+    q = N / np.maximum(np.abs(N).sum(1, keepdims=True), 1e-12); a = q[:, :2]; b = (1 - np.abs(a[:, ::-1])) * np.where(a >= 0, 1.0, -1.0); return np.round(np.clip(np.where(q[:, 2:3] < 0, b, a), -1, 1) * 32767).astype(np.int16)
 
 
 def empaqueta(ruta, nodos, meta=None):
-    """nodos = [{nombre, malla, ao, grupo, pivote}]. Vértices de 16 bytes (+4 si llevan uv)."""
+    """nodos = [{nombre, malla, ao, grupo, pivote}]. Vértices de 20 bytes (+4 si llevan uv): posición y luz ambiente (4×16 bits),
+    normal octaédrica (2×16), color y rugosidad (4×8), metal, barniz, acabado y ranura (4×8)."""
     cab = {'meta': meta or {}, 'nodos': []}; cuerpo = bytearray()
     for nd in nodos:
         m = nd['malla']; P = m.P.reshape(-1, 3) - np.asarray(nd.get('pivote', (0, 0, 0)), float); N = m.N.reshape(-1, 3); C = np.clip(m.C.reshape(-1, 3), 0, 1); M = np.repeat(m.M, 3, 0); ao = np.ones(len(P)) if nd.get('ao') is None else nd['ao'].reshape(-1)
         c = (P.min(0) + P.max(0)) / 2; e = float(np.abs(P - c).max()) * 1.0001 + 1e-9; uv = nd.get('uv', False)
-        A = np.concatenate([np.round((P - c) / e * 32767), np.round(ao[:, None] * 32767)], 1).astype(np.int16); B = np.concatenate([np.round(N * 127), np.round((M[:, 1:2] - M[:, 2:3]) * 127)], 1).astype(np.int8); K = np.concatenate([np.round(C * 255), np.round(M[:, :1] * 255)], 1).astype(np.uint8)
-        filas = [A.view(np.uint8).reshape(len(P), 8), B.view(np.uint8).reshape(len(P), 4), K]
+        A = np.concatenate([np.round((P - c) / e * 32767), np.round(ao[:, None] * 32767)], 1).astype(np.int16); K = np.concatenate([np.round(C * 255), np.round(M[:, :1] * 255), np.round(M[:, 1:3] * 255), M[:, 3:5]], 1).astype(np.uint8)
+        filas = [A.view(np.uint8).reshape(len(P), 8), _octa(N).view(np.uint8).reshape(len(P), 4), K]
         if uv: filas.append(np.round(np.clip(m.U.reshape(-1, 2) / uv, 0, 1) * 65535).astype(np.uint16).view(np.uint8).reshape(len(P), 4))
         if nd.get('extra') is not None: filas.append(nd['extra'].reshape(len(P), -1).astype(np.uint8))
-        F = np.concatenate(filas, 1); pri, inv = np.unique(F, axis=0, return_index=True, return_inverse=True)[1:]
+        F = np.ascontiguousarray(np.concatenate(filas, 1)); ancho = F.shape[1]; pri, inv = np.unique(F.view(np.dtype((np.void, ancho))).ravel(), return_index=True, return_inverse=True)[1:]
         # vértices en el orden en que se usan: mejor caché y mejor compresión
-        orden = np.full(len(pri), -1); I = inv.ravel(); _, ap = np.unique(I, return_index=True); rk = np.argsort(ap); orden[rk] = np.arange(len(rk)); I = orden[I]; F = F[pri][rk]
-        ancho = F.shape[1]; idx = I.astype(np.uint32 if len(F) > 65535 else np.uint16)
-        d = {'nombre': nd['nombre'], 'grupo': nd.get('grupo', 'opaco'), 'padre': nd.get('padre'), 'pivote': [float(x) for x in nd.get('pivote', (0, 0, 0))], 'centro': c.tolist(), 'escala': e, 'nv': len(F), 'ni': len(idx), 'paso': ancho, 'uv': float(uv or 0), 'extra': 0 if nd.get('extra') is None else ancho - 16 - (4 if uv else 0), 'v': len(cuerpo)}
+        orden = np.full(len(pri), -1); I = inv.ravel(); _, ap = np.unique(I, return_index=True); rk = np.argsort(ap); orden[rk] = np.arange(len(rk)); I = orden[I]; F = F[pri][rk]; idx = I.astype(np.uint32 if len(F) > 65535 else np.uint16)
+        d = {'nombre': nd['nombre'], 'grupo': nd.get('grupo', 'opaco'), 'padre': nd.get('padre'), 'pivote': [float(x) for x in nd.get('pivote', (0, 0, 0))], 'centro': c.tolist(), 'escala': e, 'nv': len(F), 'ni': len(idx), 'paso': ancho, 'uv': float(uv or 0), 'extra': 0 if nd.get('extra') is None else ancho - 20 - (4 if uv else 0), 'v': len(cuerpo)}
         cuerpo += F.tobytes(); cuerpo += b'\0' * (-len(cuerpo) % 4); d['i'] = len(cuerpo); d['largo'] = idx.itemsize; cuerpo += idx.tobytes(); cuerpo += b'\0' * (-len(cuerpo) % 4); cab['nodos'].append(d)
     j = json.dumps(cab, separators=(',', ':'), ensure_ascii=False).encode(); j += b' ' * (-len(j) % 4)
-    with open(ruta, 'wb') as f: f.write(b'TND1' + struct.pack('<I', len(j)) + j + bytes(cuerpo))
+    with open(ruta, 'wb') as f: f.write(b'TND2' + struct.pack('<I', len(j)) + j + bytes(cuerpo))
     return sum(d['ni'] for d in cab['nodos']) // 3, sum(d['nv'] for d in cab['nodos']), 8 + len(j) + len(cuerpo)

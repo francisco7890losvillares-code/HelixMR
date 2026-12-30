@@ -18,17 +18,17 @@ const cab = (s, decl, alb, nor, rug) => {
 export function materialAsfalto(T, ancho) {
   const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 });
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { tA: { value: T.asfalto }, tN: { value: T.asfaltoN }, tT: { value: T.tierra } }); VERT(['aP'])(s);
-    cab(s, `varying vec4 vaP; uniform sampler2D tA, tN, tT; float gGoma, gLinea, gRug;\n${MOVIDA(T.tomas)}`, `
+    Object.assign(s.uniforms, { tA: { value: T.asfalto }, tN: { value: T.asfaltoN }, tT: { value: T.tierra }, tR: { value: T.ruido } }); VERT(['aP'])(s);
+    cab(s, `varying vec4 vaP; uniform sampler2D tA, tN, tT, tR; float gGoma, gLinea, gRug;\n${MOVIDA(T.tomas)}`, `
       vec2 uvA = vaP.xy / 1.25; vec3 a = movida(tA, uvA, uMov.xy / 1.25).rgb; vec3 a2 = texture2D(tA, uvA * .173 + .37, 4.).rgb;   // manchas suaves, sin que se vean piedras agrandadas
      
-      float g1 = texture2D(tT, vaP.xy / vec2(61., 23.), 4.).g, g2 = texture2D(tT, vaP.xy / vec2(17., 9.) + .3, 3.5).g, estr = texture2D(tT, vec2(vaP.x / 46., vaP.y / 2.1)).g, fino = texture2D(tT, vec2(vaP.x / 9., vaP.y / .55)).g;
+      float g1 = .215 + .21 * (texture2D(tR, vaP.xy / vec2(61., 23.)).r - .5), g2 = .215 + .24 * (texture2D(tR, vaP.xy / vec2(29., 13.) + .3).g - .5), estr = texture2D(tT, vec2(vaP.x / 46., vaP.y / 2.1)).g, fino = texture2D(tT, vec2(vaP.x / 9., vaP.y / .55)).g;
       a = mix(a, vec3(.048), .28); vec3 c = a * (1.15 + 6.5 * a2.g) * 1.42 * (0.72 + 1.15 * g1 * 1.0) * vec3(1.03, 1.0, .955);
       float l = vaP.z / 1.75, w = ${(ancho / 2).toFixed(2)}, ad = abs(vaP.y);
       gGoma = vaP.w * exp(-l * l) * (0.55 + 1.5 * estr) + .35 * vaP.w * exp(-pow(vaP.z / 3.4, 2.)) * smoothstep(.16, .34, fino);
       c *= 1. - .52 * clamp(gGoma, 0., 1.);
       // polvo del desierto fuera de la trazada y junto a los bordes
-      float polvo = smoothstep(w - 2.3, w + .2, ad + (g2 - .25) * 5.) * .42 * (1. - .8 * clamp(gGoma, 0., 1.)) + .05; c = mix(c, vec3(.30, .235, .165) * (.55 + 1.7 * g2), polvo);
+      float polvo = smoothstep(w - 2.3, w + .2, ad + (g2 - .235) * 11.) * .42 * (1. - .8 * clamp(gGoma, 0., 1.)) + .05; c = mix(c, vec3(.30, .235, .165) * (.55 + 1.7 * g2), polvo);
       c *= 1. - .35 * smoothstep(.035, .0, abs(vaP.y + .02 + .02 * sin(vaP.x * .7))) * (.5 + g2);  // junta de extendido
       float fw = fwidth(vaP.y) * .75 + .004; gLinea = smoothstep(w - .24 - fw, w - .24 + fw, ad) * (1. - smoothstep(w - .10 - fw, w - .10 + fw, ad));
       gLinea *= .90 - .55 * smoothstep(.20, .42, fino) * .8; c = mix(c, vec3(.66, .65, .62), gLinea);
@@ -65,14 +65,14 @@ export function materialBoxes(T) {
 export function materialSuelo(T, c, detalle) {
   const m = new THREE.MeshStandardMaterial({ roughness: 1 }), [cx, cy] = c.centro;
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { tCerca: { value: T.cerca }, tLejos: { value: T.lejos }, tT: { value: T.tierra }, tTN: { value: T.tierraN }, tG: { value: T.grava }, tGN: { value: T.gravaN }, tA: { value: T.asfalto }, tMapa: { value: T.mapa.t } }); VERT(['aG'])(s);
+    Object.assign(s.uniforms, { tCerca: { value: T.cerca }, tLejos: { value: T.lejos }, tT: { value: T.tierra }, tTN: { value: T.tierraN }, tG: { value: T.grava }, tGN: { value: T.gravaN }, tA: { value: T.asfalto }, tR: { value: T.ruido }, tMapa: { value: T.mapa.t } }); VERT(['aG'])(s);
     const M = T.mapa;
-    cab(s, `varying vec4 vaG; uniform sampler2D tCerca, tLejos, tT, tTN, tG, tGN, tA, tMapa; float gGrava = 0., gPav = 0.; vec2 gP;\n${NMAPA}\n${MOVIDA(1)}`, `
+    cab(s, `varying vec4 vaG; uniform sampler2D tCerca, tLejos, tT, tTN, tG, tGN, tA, tR, tMapa; float gGrava = 0., gPav = 0.; vec2 gP;\n${NMAPA}\n${MOVIDA(1)}`, `
       gP = vec2(vMundo.x, -vMundo.z); vec2 q = gP - vec2(${cx.toFixed(1)}, ${cy.toFixed(1)}); vec2 uL = (q + 11000.) / 22000., uC = (q + 1600.) / 3200.;
       vec3 sat = texture2D(tLejos, uL).rgb; float dist = length(vViewPosition);
       vec2 bC = smoothstep(vec2(.5), vec2(.46), abs(uC - .5)); sat = mix(sat, texture2D(tCerca, uC).rgb, bC.x * bC.y);
       sat = pow(sat, vec3(1.10)) * vec3(1.10, 1.035, .87);
-      float n1 = texture2D(tT, gP / 71., 4.5).g / .235, n2 = texture2D(tT, gP.yx / 23. + .4, 3.5).g / .235; vec3 c = sat * mix(1., n1, .42) * mix(1., n2, .5);
+      float n1 = .915 + .80 * (texture2D(tR, gP / 131.).r - .5), n2 = .915 + 1.0 * (texture2D(tR, gP.yx / 37. + .4).g - .5); vec3 c = sat * mix(1., n1, .42) * mix(1., n2, .5);
       #if ${detalle ? 1 : 0}
       vec3 t = movida(tT, gP / 4., uMov.zw / 4.).rgb / vec3(.33, .235, .14); vec3 t2 = texture2D(tT, (mat2(.8, .6, -.6, .8) * gP) / 13., 2.5).rgb / vec3(.33, .235, .14);
       c *= mix(vec3(1.), t, .85) * mix(vec3(1.), t2, .45);

@@ -56,7 +56,7 @@ export class Asistente {
 
     // --- inclinación
     let obj;
-    const tope = 1.02 - 0.40 * suave(40, 76, V), directo = ent.analogico ? Math.sign(g) * Math.pow(Math.abs(g), 1.3) * tope : this.teclas(dt, g, V);
+    const tope = 1.02 - 0.40 * suave(40, 76, V), directo = ent.analogico ? Math.sign(g) * Math.pow(Math.abs(g), ent.curva ?? 1.3) * tope : this.teclas(dt, g, V);
     if (op.guiado && V > 4) { obj = this.pide.lean + 0.10 * g; this.obj = lleva(this.obj, obj, 5, 5, dt); }
     else {
       const s = op.asistida && V > 3 ? this.sigue(g) : null; obj = s === null ? directo : directo + (s - directo) * suave(4, 9, V);

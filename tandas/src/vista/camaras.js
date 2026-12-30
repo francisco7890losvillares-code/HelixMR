@@ -37,6 +37,12 @@ export class Camaras {
     this.fov = this.fov === null || id === 'tv' ? fov : this.fov + (fov - this.fov) * (1 - Math.exp(-dt * 5)); if (this.ult !== id) { this.fov = fov; this.ult = id; } cam.fov = this.fov; cam.near = near; if (sube > 0 && id !== 'tv') cam.setViewOffset(1000 * cam.aspect, 1000, 0, 1000 * sube, 1000 * cam.aspect, 1000); else if (cam.view) cam.clearViewOffset(); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
   }
 
+  /** Moto en el expositor: se gira con el dedo, el ratón o el stick derecho. v = { az, el, d } alrededor de la moto (d = 1 la encaja en la pantalla), alto = 0..1 al enseñar el piloto y tapa = parte de abajo que ocupa el panel. */
+  vitrina(v, m) {
+    const cam = this.cam, E = cam.aspect, fov = E < .9 ? 50 : 36, t = Math.tan(fov * Math.PI / 360), D = v.d * Math.max((.80 + .17 * v.alto) / (t * (1 - v.tapa)), 1.10 / (t * E)), a = Math.atan2(m.R[3], m.R[0]) + v.az, ce = Math.cos(v.el), cer = clamp((1 - v.d) / .6, 0, 1), B = m.punto(.68 + .36 * cer * Math.cos(v.az), 0, .55 + .10 * cer + .19 * v.alto * (1 - cer)), x = B[0] + Math.cos(a) * ce * D, y = B[1] + Math.sin(a) * ce * D;
+    cam.position.set(x, Math.max(B[2] + Math.sin(v.el) * D, this.alt(x, y) + .10), -y); cam.up.set(0, 1, 0); cam.lookAt(B[0], B[2], -B[1]); cam.fov = fov; cam.near = .05; cam.setViewOffset(1000 * E, 1000, 0, 500 * v.tapa, 1000 * E, 1000); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+  }
+
   /** Paseo alrededor de la moto parada (menú). */
   paseo(t, M, m) {
     const cam = this.cam, a = Math.atan2(m.R[3], m.R[0]) + .62 + Math.sin(t * .11) * .55, h = .62 + .26 * Math.sin(t * .083 + 1), d = 3.35 + .35 * Math.sin(t * .07), B = m.punto(.66, 0, .56), E = cam.aspect, an = E < .8;

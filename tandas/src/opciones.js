@@ -28,6 +28,6 @@ export const deSerie = (o, k) => !!k && Object.entries(NIVELES[k].el).every(([a,
 
 /** Calidad gráfica. «auto» elige según el aparato y luego la resolución se ajusta sola. */
 export const CALIDAD = {
-  baja: { sombras: 1, aniso: 2, plantas: .45, dpr: 1, escala: .8, fantasma: false }, media: { sombras: 1, aniso: 4, plantas: .8, dpr: 1.25, escala: 1, fantasma: false }, alta: { sombras: 2, aniso: 8, plantas: 1, dpr: 2, escala: 1, fantasma: true }
+  baja: { sombras: 1, aniso: 2, plantas: .45, dpr: 1, escala: .8, fantasma: false, fino: false }, media: { sombras: 1, aniso: 4, plantas: .8, dpr: 1.25, escala: 1, fantasma: false, fino: true }, alta: { sombras: 2, aniso: 8, plantas: 1, dpr: 2, escala: 1, fantasma: true, fino: true }
 };
 export function calidad(o) { if (CALIDAD[o.calidad]) return { msaa: true, ...CALIDAD[o.calidad] }; const n = navigator.hardwareConcurrency ?? 4; return { msaa: true, ...CALIDAD[tactil() ? 'media' : n >= 8 ? 'alta' : 'media'] }; }

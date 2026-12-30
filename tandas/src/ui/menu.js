@@ -4,6 +4,7 @@ import { AJUSTES } from '../fisica/electronica.js';
 import { CAMARAS } from '../vista/camaras.js';
 import { mmss } from '../crono.js';
 import { Mandos } from './mandos.js';
+import { DECORACIONES, tono } from '../vista/decoraciones.js';
 const $ = (s) => document.querySelector(s), nodo = (t, c, h) => { const e = document.createElement(t); if (c) e.className = c; if (h !== undefined) e.textContent = h; return e; };
 const CATALOGO = [{ id: 'zx6r', marca: 'Kawasaki', modelo: 'Ninja ZX-6R' }, { marca: 'Honda', modelo: 'CBR600RR' }, { marca: 'Ducati', modelo: 'Panigale V4 S' }, { marca: 'BMW', modelo: 'S 1000 RR' }, { marca: 'BMW', modelo: 'M 1000 RR' }];
 const FICHAS = [['conduccion', 'Conducción'], ['electronica', 'Electrónica'], ['controles', 'Controles'], ['pantalla', 'Pantalla'], ['sonido', 'Sonido']];
@@ -24,6 +25,10 @@ export class Menu {
     const cambia = () => { guarda(op); J.aplica(); this.pinta(); }, nivel = (caja) => this.refresca.push(radios(caja, Object.entries(NIVELES).map(([k, q]) => [k, q.nombre]), () => nivelDe(op), (k) => { ponNivel(op, k); cambia(); }));
     nivel($('#niveles')); this.refresca.push(() => { const k = nivelDe(op); $('#t-nivel').textContent = !k ? 'Ayudas a tu medida. Puedes cambiarlas una a una en los ajustes.' : NIVELES[k].texto + (deSerie(op, k) ? '' : ' Con la electrónica a tu gusto.'); });
     this.refresca.push(radios($('#cams'), CAMARAS.slice(0, 3).map(q => [q.id, q.nombre]), () => op.camara, (k) => { op.camara = k; cambia(); }));
+
+    // --- la moto de cerca, con sus colores
+    this.refresca.push(radios($('#v-colores'), DECORACIONES.map(q => [q.id, q.nombre]), () => op.colores, (k) => { op.colores = k; cambia(); })); [...$('#v-colores').children].forEach((b, i) => { const m = nodo('i'), c = DECORACIONES[i].c; m.style.background = `linear-gradient(105deg,${tono(c[0])} 52%,${tono(c[2])} 52% 58%,${tono(c[1])} 58% 80%,${tono(c[5])} 80%)`; b.prepend(m); });
+    $('#ver-moto').addEventListener('click', () => J.vitrina(true)); $('#v-fin').addEventListener('click', () => J.vitrina(false)); $('#v-piloto').addEventListener('click', () => { J.vit.piloto = !J.vit.piloto; $('#v-piloto').textContent = J.vit.piloto ? 'Sin piloto' : 'Con piloto'; });
 
     // --- ajustes, en pestañas
     const nav = $('#a-fichas'); nav.replaceChildren(...FICHAS.map(([k, t]) => { const b = nodo('button', '', t); b.type = 'button'; b.dataset.v = k; b.setAttribute('role', 'tab'); b.id = 'f-' + k; b.setAttribute('aria-controls', 'a-' + k); b.addEventListener('click', () => this.pestana(k)); return b; }));
@@ -54,5 +59,7 @@ export class Menu {
   vivo() { if (this.ficha_ === 'controles' && $('#ajustes').open) this.mandos.vivo(); }
   /** Diálogo que está encima de todo, o null. */
   static encima() { return [...document.querySelectorAll('dialog[open]')].pop() ?? null; }
+  /** Expositor de la moto en lugar del menú. */
+  vitrina(si) { $('#menu').hidden = si; $('#vitrina').hidden = !si; if (si) { $('#v-piloto').textContent = 'Con piloto'; const e = this.J.entrada, dedo = (() => { try { return matchMedia('(pointer: coarse)').matches; } catch { return false; } })(); $('#v-ayuda').textContent = e.modo === 'mando' ? 'Gírala con el stick derecho y acércate con los gatillos.' : dedo ? 'Arrastra para girarla y pellizca para acercarte.' : 'Arrastra para girarla y usa la rueda para acercarte.'; $('#v-colores [aria-checked=true]')?.focus({ preventScroll: true }); } else $('#ver-moto').focus({ preventScroll: true }); }
   muestra(si) { $('#menu').hidden = !si; if (si) $('#salir-pista').focus({ preventScroll: true }); }
 }

@@ -6,10 +6,9 @@ para animarlo por huesos.  Uso: python piloto.py <salida.bin>
 import sys, time
 from skimage.measure import marching_cubes
 import bpy, bmesh
-from malla3d import *
-from zx6r import PUNO, triedro
+from zx6r_puesto import *
 t0 = time.time()
-VERDE, NEGRO, BLANCO, GRIS = '#4fb81c', '#121315', '#e6e8e8', '#3a3d41'
+VERDE, NEGRO, BLANCO, GRIS = PRINCIPAL, '#121315', FILETE, '#3a3d41'      # mono y casco siguen los colores de la decoración de la moto
 V = lambda *a: np.array(a, float)
 
 # ------------------------------------------------------------------ esqueleto (lado izquierdo; el derecho es su reflejo)
@@ -128,7 +127,7 @@ def pesos(P):
 
 # ------------------------------------------------------------------ piezas y decoración
 def viste():
-    M = malla_sdf(mono, V(.14, -.47, .50), V(1.06, .47, 1.36), .0092, 34000, NEGRO, CUERO); y = lambda P: np.abs(P[:, 1]); q = lambda P: np.stack([P[:, 0], y(P), P[:, 2]], 1)
+    M = malla_sdf(mono, V(.14, -.47, .50), V(1.06, .47, 1.36), .0092, 26000, NEGRO, CUERO); y = lambda P: np.abs(P[:, 1]); q = lambda P: np.stack([P[:, 0], y(P), P[:, 2]], 1)
     def eje(P, a, b): d = norm(b - a); s = (q(P) - a) @ d; return s / np.linalg.norm(b - a), q(P) - a - s[:, None] * d
     fu = norm(np.cross(CODO - HOMBRO, MUNECA - HOMBRO)); fu = fu if fu[2] > 0 else -fu
     # fuera del mono: lo que tapan botas, guantes y casco
@@ -173,7 +172,7 @@ def botas():
 
 
 def guantes():
-    f = lambda p: guante(p)[0]; m = lambda P: (np.stack([P[:, 0], np.abs(P[:, 1]), P[:, 2]], 1) - PU) @ BT; M = malla_sdf(f, V(.83, .20, .77), V(1.14, .42, 1.02), .0036, 15000, '#15161a', CUERO, .0016)
+    f = lambda p: guante(p)[0]; m = lambda P: (np.stack([P[:, 0], np.abs(P[:, 1]), P[:, 2]], 1) - PU) @ BT; M = malla_sdf(f, V(.83, .20, .77), V(1.14, .42, 1.02), .0036, 9000, '#15161a', CUERO, .0016)
     A = BT.T @ (CODO - MUNECA); A = A / np.linalg.norm(A); mu = V(-.088, -.006, .044); L = lambda P: (m(P) - mu) @ A; pr = lambda P: .0012 - np.abs(guante(P)[1])
     M = corta(M, lambda P: np.minimum(L(P) - .030, 1), VERDE); M = corta(M, lambda P: np.minimum(L(P) - .060, .072 - L(P)), BLANCO); M = corta(M, lambda P: np.minimum(L(P) - .088, 1), '#15161a'); M = corta(M, lambda P: np.minimum.reduce([m(P)[:, 2] - .0405, m(P)[:, 0] + .046, .030 - m(P)[:, 0], (.0165 - guante(P)[1]) * 0 + 1, .0016 - guante(P)[1]]), '#1d2024', PLASTICO_BRILLO)
     # refuerzos blancos en las falanges y costuras
@@ -192,7 +191,7 @@ def casco():
     M = malla_sdf(casco_sdf, V(-.21, -.15, -.15), V(.20, .15, .16), .0056, 13000, BLANCO, PINTURA); y = lambda P: np.abs(P[:, 1])
     M = corta(M, lambda P: P[:, 2] - .068 + .42 * (P[:, 0] + .02) - .10 * np.cos(P[:, 1] * 16) + .06, VERDE); M = corta(M, lambda P: np.minimum(.030 - y(P) + .10 * (P[:, 0]), P[:, 2] - .02), NEGRO); M = corta(M, lambda P: np.minimum(.016 - np.abs(P[:, 2] + .040 + .32 * P[:, 0]), .05 - P[:, 0]), NEGRO); M = corta(M, lambda P: np.minimum(-.086 - P[:, 2] + .15 * P[:, 0], 1), NEGRO, PLASTICO_BRILLO)
     M = corta(M, lambda P: visor_f(P) + .0045, '#0b0c0d', GOMA); vis = lambda P: visor_f(P) - .000
-    H = M.copia(); H = corta(H, vis, '#ff00ff'); k = np.abs(H.C[:, 0] - hexa('#ff00ff')).max(1) < 1e-6; Vz, H = H.filtra(k), H.filtra(~k); Vz.P = Vz.P + Vz.N * .0016; Vz.pinta('#0a0d12', (.06, 0, 1.0))
+    H = M.copia(); H = corta(H, vis, '#ff00ff'); k = np.abs(H.C[:, 0] - hexa('#ff00ff')).max(1) < 1e-6; Vz, H = H.filtra(k), H.filtra(~k); Vz.P = Vz.P + Vz.N * .0016; Vz.pinta('#39414f', (.07, .85, 1.0, LISO))
     for s in (1, -1):
         H = estampa(H, texto('63', .040, ancho=1.1, inclina=10), (V(-.060, 0, -.018), (-s, 0, 0), (0, 0, 1)), NEGRO if False else BLANCO, PINTURA, .2, (.02, .3)); c = V(-.012, s * .1215, .004); H += orienta_(cilindro(c - [0, s * .006, 0], c + [0, s * .0045, 0], .021, '#141517', PLASTICO_BRILLO, 28, bisel=.003), c)
     # entradas de aire

@@ -30,7 +30,7 @@
 <main id="menu" class="panel" hidden>
   <div class="dentro">
     <h1>Tandas</h1>
-    <section><h2 id="l-moto">Moto</h2><div id="motos" class="fila" role="radiogroup" aria-labelledby="l-moto"></div><p id="ficha"></p></section>
+    <section><div class="cab"><h2 id="l-moto">Moto</h2><button id="ver-moto" type="button">Verla de cerca y elegir colores</button></div><div id="motos" class="fila" role="radiogroup" aria-labelledby="l-moto"></div><p id="ficha"></p></section>
     <section class="circuito"><div><h2 id="l-circ">Circuito</h2><p class="gordo">Circuito de Almería</p><p id="f-circ"></p></div><svg id="trazado" viewBox="0 0 200 150" aria-hidden="true"></svg></section>
     <section><h2 id="l-nivel">Nivel</h2><div id="niveles" class="seg" role="radiogroup" aria-labelledby="l-nivel"></div><p id="t-nivel"></p></section>
     <section><h2 id="l-cam">Cámara</h2><div id="cams" class="seg" role="radiogroup" aria-labelledby="l-cam"></div></section>
@@ -38,6 +38,12 @@
     <div class="acciones menor"><button data-abre="ajustes" data-ficha="controles" type="button">Controles</button><button data-abre="ajustes" data-ficha="conduccion" type="button">Ajustes</button><button data-abre="creditos" type="button">Datos y créditos</button></div>
   </div>
 </main>
+
+<div id="vitrina" hidden>
+  <h2 id="v-titulo">Kawasaki Ninja ZX-6R</h2><p id="v-ayuda"></p>
+  <div id="v-colores" role="radiogroup" aria-label="Colores"></div>
+  <div class="acciones"><button id="v-piloto" type="button">Con piloto</button><button id="v-fin" class="principal" type="button">Hecho</button></div>
+</div>
 
 <dialog id="pausa"><h2>En pausa</h2><div class="lista"><button id="seguir" class="principal" type="button">Seguir</button><button id="p-recolocar" type="button">Volver a la pista</button><button id="p-reiniciar" type="button">Empezar de nuevo</button><button data-abre="ajustes" data-ficha="electronica" type="button">Electrónica y ajustes</button><button data-abre="ajustes" data-ficha="controles" type="button">Controles</button><button id="p-completa" type="button">Pantalla completa</button><button id="p-menu" type="button">Salir al menú</button></div></dialog>
 

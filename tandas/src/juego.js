@@ -35,7 +35,7 @@ class Juego {
     av(72, 'Trazando el circuito'); await turno(); const c = this.c = new Circuito(await json('almeria'));
     av(76, 'Levantando el terreno'); await turno(); const img = {}; for (const k of ['asfalto', 'asfaltoN', 'tierra', 'tierraN', 'grava', 'gravaN', 'cerca', 'lejos', 'plantas']) img[k] = await imagen(k);
     const e = this.escena = new THREE.Scene(); crearCielo(e, this.r); this.sol = crearSol(e, this.cal, new THREE.Vector3(560, 0, 128), 760); this.esc = await crearEscenario(e, c, img, { ...this.cal, plantas: 1 });
-    av(88, 'Preparando la moto'); await turno(); const A = leeModelo(await bytes('zx6r')), B = leeModelo(await bytes('piloto')); this.M = new Moto3D(ZX6R, A, B, { aniso: this.cal.aniso, sombra: true }); e.add(this.M.raiz);
+    av(88, 'Preparando la moto'); await turno(); const A = leeModelo(await bytes('zx6r')), B = leeModelo(await bytes('piloto')); this.M = new Moto3D(ZX6R, A, B, { aniso: this.cal.aniso, sombra: true, fino: this.cal.fino, colores: this.op.colores }); e.add(this.M.raiz);
     this.F = new Moto3D(ZX6R, A, B, { fantasma: new THREE.MeshStandardMaterial({ color: 0x9fd2ff, emissive: 0x1d3a55, roughness: .5, alphaHash: true, opacity: .52 }) }); this.F.raiz.visible = false; e.add(this.F.raiz); this.mF = { q: [1, 0, 0, 0], p: [0, 0, 0], u: new Float64Array(11), delta: 0, zf: ZX6R.susp.del.estatico, th: 0, del: { giro: 0 }, tras: { giro: 0 }, gasEf: 0, frenoDelEf: 0, frenoTrasEf: 0, embrague: 1, ax: 0, cuerpo: [0, 0, 0], acople: 0, lean: 0, vel: 30 };
     this.m = new Moto(ZX6R); this.A = new Asistente(c, this.m); this.auto = new Autopiloto(c, this.m, 0.97); this.choques = new Choques(c, this.esc.obstaculos); this.cams = new Camaras(c, this.esc.altura); try { this.cams.calma = matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { /* sin preferencia */ }
     this.par = new Particulas(e); this.marcas = new Marcas(e); this.linea = new Linea(e, c, this.A.guia); this.visera = new Visera(e); this.crono = new Crono(c.L, 'tandas-almeria-zx6r-1'); this.cronoDemo = new Crono(c.L, null); this.sonido = new Sonido();
@@ -44,7 +44,7 @@ class Juego {
     this.hud = new Hud(c, ZX6R); this.aplica(); this.menu = new Menu(this); this.tamano(); this.parrilla();
     await this.compila(av); this.dibuja(.016);
     addEventListener('resize', () => this.tamano()); document.addEventListener('visibilitychange', () => { if (document.hidden && this.estado === 'pista') this.pausa(); });
-    addEventListener('pointerdown', (q) => { if (q.pointerType === 'touch' && this.estado === 'pista') this.tactil(true); }); addEventListener('keydown', () => { if (this.estado === 'pista' && this.entrada.modo === 'teclado') this.tactil(false); }); lienzo.addEventListener('click', () => { if (this.estado === 'demo' && this.tEst > 1) this.alMenu(); });
+    addEventListener('pointerdown', (q) => { if (q.pointerType === 'touch' && this.estado === 'pista') this.tactil(true); }); addEventListener('keydown', () => { if (this.estado === 'pista' && this.entrada.modo === 'teclado') this.tactil(false); }); lienzo.addEventListener('click', () => { if (this.estado === 'demo' && this.tEst > 1) this.alMenu(); }); this.gira(lienzo);
     lienzo.addEventListener('webglcontextlost', (q) => { q.preventDefault(); if (this.estado === 'pista') this.pausa(); }); this.menu.muestra(true);
   }
 
@@ -58,7 +58,7 @@ class Juego {
   // ------------------------------------------------------------------ opciones y tamaño
   aplica() {
     const o = this.op, m = this.m, cal = calidad(this.apurado && o.calidad === 'auto' ? { calidad: 'baja' } : o); m.ayudas = this.estado === 'demo' ? { ...BASE, limite: true, auto: true } : { tc: o.tc, abs: o.abs, cab: o.cab, fm: o.fm, pot: o.pot, limite: o.limite, auto: o.cambio === 'auto' }; this.opA = { guiado: o.direccion === 'guiada', asistida: o.direccion === 'asistida', frenada: o.frenada }; this.sonido.vol = o.volumen; this.hud.electronica(m.ayudas, o.ajuste);
-    $('#telemetria').hidden = !o.telemetria; $('#tactil').classList.toggle('manual', o.cambio === 'manual'); document.body.classList.toggle('zurdo', o.pedales === 'izq'); for (const k of ['esencial', 'nada']) $('#hud').classList.toggle(k, o.marcador === k); this.hud.mide(o, this.conTactil); if (!this.opA.guiado) this.A.guia.desvio = 0;
+    this.M.pinta(o.colores); this.M.detalle(cal.fino); $('#telemetria').hidden = !o.telemetria; $('#tactil').classList.toggle('manual', o.cambio === 'manual'); document.body.classList.toggle('zurdo', o.pedales === 'izq'); for (const k of ['esencial', 'nada']) $('#hud').classList.toggle(k, o.marcador === k); this.hud.mide(o, this.conTactil); if (!this.opA.guiado) this.A.guia.desvio = 0;
     if (cal.sombras !== this.cal.sombras) for (const [l, t] of [[this.sol.fija, cal.sombras > 1 ? 4096 : 2048], [this.sol.movil, cal.sombras > 1 ? 2048 : 1024]]) { l.shadow.mapSize.set(t, t); l.shadow.map?.dispose(); l.shadow.map = null; l.shadow.needsUpdate = true; }
     if (!this._pl || cal.plantas !== this.cal.plantas) { this._pl = true; this.esc.grupo.traverse(q => { if (q.userData.matas) q.count = Math.round(q.userData.matas * cal.plantas); }); this.sol.fija.shadow.needsUpdate = true; }
     if (cal.dpr !== this.cal.dpr || cal.escala !== this.cal.escala) this.escala = 1; this.cal = cal; if (this.menu) this.tamano();
@@ -81,7 +81,21 @@ class Juego {
   sombra(r) { const q = this.sol.movil.shadow.camera; q.left = q.bottom = -r; q.right = q.top = r; q.updateProjectionMatrix(); }
   gomas(d, t) { this.m.del.neu.reset(d); this.m.tras.neu.reset(t); }
   parrilla() { this.coloca(this.c.L - 13.6, 3.75, 0, 1); this.gomas(58, 64); }
-  entra(estado) { this.estado = estado; this.tEst = 0; this.pausado = false; this.cams.corta(); clearTimeout(this._cola); document.activeElement?.blur?.(); this.menu.muestra(estado === 'menu'); $('#hud').hidden = estado === 'menu'; this.aplica(); this.entrada.suelta(); this.entrada.activo = estado !== 'menu'; if (estado !== 'pista') this.tactil(false); }
+  /** Expositor: la moto de cerca, para girarla y elegir colores. */
+  vitrina(si) { if (!!this.vit === si) return; this.vit = si ? { az: .72, el: .15, d: 1, quieta: 0, piloto: false, alto: 0, tapa: .2 } : null; if (si) this.coloca(this.c.L - 16.8, -1.25, 0, 1); else this.parrilla(); this.M.piloto.visible = !si; this.menu.vitrina(si); }   // en el centro de la pista, lejos del muro
+  /** Arrastrar, pellizcar y rueda sobre la moto del expositor. */
+  gira(z) {
+    const D = new Map(), acerca = (k) => { const v = this.vit; v.d = clamp(v.d * k, .38, 1.6); v.quieta = 0; }, sep = () => { const [a, b] = [...D.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+    z.addEventListener('pointerdown', (e) => { if (!this.vit) return; D.set(e.pointerId, { x: e.clientX, y: e.clientY }); try { z.setPointerCapture(e.pointerId); } catch { /* sin captura */ } });
+    z.addEventListener('pointermove', (e) => { const p = D.get(e.pointerId), v = this.vit; if (!p || !v) return; const s0 = D.size > 1 ? sep() : 0, dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY; if (D.size > 1) acerca(s0 / Math.max(20, sep())); else { v.az -= dx * .0078; v.el = clamp(v.el + dy * .0052, -.10, 1.30); v.quieta = 0; } });
+    for (const k of ['pointerup', 'pointercancel', 'lostpointercapture']) z.addEventListener(k, (e) => D.delete(e.pointerId)); z.addEventListener('wheel', (e) => { if (!this.vit) return; e.preventDefault(); acerca(Math.exp(clamp(e.deltaY, -160, 160) * .0014)); }, { passive: false });
+  }
+  /** Giro del expositor con el mando y, si no se toca nada, solo. */
+  exhibe(dt) {
+    const v = this.vit, g = this.entrada.mando(), eje = (i) => { const q = g?.axes[i] ?? 0; return Math.abs(q) > .16 && Math.abs(q) <= 1.01 ? q : 0; }, gat = (i) => g?.buttons[i]?.value ?? 0, x = eje(2), y = eje(3), z = gat(6) - gat(7); if (x || y || Math.abs(z) > .08) { v.az -= x * dt * 2.4; v.el = clamp(v.el + y * dt * 1.5, -.10, 1.30); v.d = clamp(v.d * Math.exp(z * dt * 1.3), .38, 1.6); v.quieta = 0; }
+    v.quieta += dt; if (v.quieta > 2.5 && !this.cams.calma) v.az += dt * .16 * suave(2.5, 4.5, v.quieta); this.M.piloto.visible = v.piloto; v.alto += ((v.piloto ? 1 : 0) - v.alto) * (1 - Math.exp(-dt * 6)); v.tapa = Math.min(.6, $('#vitrina').offsetHeight / innerHeight);
+  }
+  entra(estado) { if (this.vit) this.vitrina(false); this.estado = estado; this.tEst = 0; this.pausado = false; this.cams.corta(); clearTimeout(this._cola); document.activeElement?.blur?.(); this.menu.muestra(estado === 'menu'); $('#hud').hidden = estado === 'menu'; this.aplica(); this.entrada.suelta(); this.entrada.activo = estado !== 'menu'; if (estado !== 'pista') this.tactil(false); }
 
   sale() {
     this.sonido.arranca(); this.parrilla(); this.crono.reset(); this.hud.reinicia(); this.difs = []; this.entra('pista'); const t = this.entrada.modo === 'tactil' || (this.entrada.modo === 'teclado' && (() => { try { return matchMedia('(pointer: coarse)').matches; } catch { return false; } })()); this.tactil(t);
@@ -110,7 +124,7 @@ class Juego {
   pulsa(a) {
     const d = Menu.encima(), o = this.op, E = this.entrada;
     if (a === 'mando') { const f = E.ficha(); this.menu?.mandos.estado(); if (f) { if (this.estado === 'pista') this.consejo('Mando conectado', 1800); } else if (E.modo === 'mando') { E.modo = 'teclado'; this.pausa(); } return; }
-    if (a === 'ficha+' || a === 'ficha-') { this.menu.ficha(a === 'ficha+' ? 1 : -1); return; } if (a === 'empieza') { if (d?.id === 'pausa') this.sigue(); else if (!d && this.estado === 'menu') this.sale(); return; }
+    if (a === 'ficha+' || a === 'ficha-') { this.menu.ficha(a === 'ficha+' ? 1 : -1); return; } if (this.vit && !d && (a === 'pausa' || a === 'vuelve')) { this.vitrina(false); return; } if (a === 'empieza') { if (d?.id === 'pausa') this.sigue(); else if (!d && this.estado === 'menu') this.sale(); return; }
     if (a === 'pausa' || a === 'vuelve') { if (d) { if (d.id === 'pausa') this.sigue(); else d.close(); } else if (a === 'pausa') { if (this.estado === 'demo') this.alMenu(); else this.pausa(); } return; }
     if (a === 'silencio') { this.sonido.mudo = !this.sonido.mudo; if (this.estado !== 'menu') this.consejo(this.sonido.mudo ? 'Sin sonido' : 'Con sonido', 1300); return; } if (this.estado === 'menu' || this.pausado) return;
     if (a === 'camara') { const L = this.estado === 'demo' ? CAMARAS : CAMARAS.slice(0, 3), k = L.findIndex(q => q.id === this.camara); this.ponCamara(L[(k + 1) % L.length].id); }
@@ -184,7 +198,7 @@ class Juego {
     if (this.estado === 'demo' && !this.camFija && !this.pausado && (this.tCam += dt) > ({ tv: 16, tercera: 9, casco: 11, manillar: 11 })[this.camDemo]) { const L = ['tv', 'tercera', 'casco', 'tv', 'manillar']; this.nCam = ((this.nCam ?? 0) + 1) % L.length; this.camDemo = id = L[this.nCam]; this.tCam = 0; cams.corta(); }
     if (!quieto && M.suelto) { M.actualizaSuelto(dt, alto); this.choques.cuerpo(M.suelto); }
     const vista = cams.vista ?? 0; M.actualiza(m, quieto && !menu ? 0 : dt, { mira: menu ? .16 * Math.sin(this.tV * .4) : clamp(vista * .75, -.75, .75) * suave(3, 12, m.vel), extra: quieto ? 0 : this.acu }); const dentroCasco = (id === 'casco' || id === 'manillar') && !m.caida; M.sinCasco(dentroCasco ? (id === 'casco' ? 1 : 2) : 0); M.raiz.updateMatrixWorld(true);
-    if (menu) cams.paseo(cams.calma ? 0 : this.tV, M, m); else cams.actualiza(quieto ? 1e-4 : dt, id, m, M, this.pos.s, { atras: this.entrada.atras && this.estado === 'pista', sube: this.conTactil ? (cam.aspect < .9 ? .15 : id === 'tercera' ? .10 : .05) : 0 });   // con mandos táctiles, la moto un poco más arriba
+    if (this.vit) { this.exhibe(dt); cams.vitrina(this.vit, m); } else if (menu) cams.paseo(cams.calma ? 0 : this.tV, M, m); else cams.actualiza(quieto ? 1e-4 : dt, id, m, M, this.pos.s, { atras: this.entrada.atras && this.estado === 'pista', sube: this.conTactil ? (cam.aspect < .9 ? .15 : id === 'tercera' ? .10 : .05) : 0 });   // con mandos táctiles, la moto un poco más arriba
     { const i = this.pos.i, u = m.u, e = menu || cams.calma ? 0 : 1 / 170; MOVIDO.value.set((u[0] * c.tx[i] + u[1] * c.ty[i]) * e, (u[1] * c.tx[i] - u[0] * c.ty[i]) * e, u[0] * e, u[1] * e); }
     this.fantasma(); this.sol.sigue(new THREE.Vector3(m.p[0], m.p[2] - .1, -m.p[1])); const h = this.lienzo.height; this.par.actualiza(quieto ? 0 : dt, h, cam.fov); this.marcas.actualiza(); this.linea.actualiza(this.pos.s, m.vel / this.A.guia.ritmo, !menu && this.op.linea && !m.caida && this.estado === 'pista'); this.visera.actualiza(dt, id === 'casco' && !m.caida, cam, m);
     if ((this.tCu = (this.tCu ?? 1) + dt) > (dentroCasco ? .045 : .3)) { this.tCu = 0; const k = this.reloj; M.cuadro.pinta({ rpm: menu ? 0 : m.rpm, marcha: menu || (m.vel < .5 && m.gasEf < .05) ? 0 : m.marcha, kmh: Math.abs(m.vel) * 3.6, tiempo: k.corriendo ? mmss(k.t) : 'Almería', mejor: k.mejor ? mmss(k.mejor.t) : '', gas: m.gasEf, freno: m.frenoDelEf, ay: m.ayudas, ajuste: this.op.ajuste, toca: this.tV < (this.tEl ?? 0), corta: { tc: this.hud.tcOn, abs: this.hud.absOn, cab: this.hud.cabOn } }); }

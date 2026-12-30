@@ -31,7 +31,7 @@ export async function crearEscenario(escena, c, img, cal) {
   const an = cal.aniso, S = (d, o) => textura(d, { aniso: an, ...o });
   const [asfalto, asfaltoN, tierra, tierraN, grava, gravaN, cerca, lejos, plantas] = await Promise.all([S(img.asfalto), S(img.asfaltoN), S(img.tierra), S(img.tierraN), S(img.grava), S(img.gravaN), S(img.cerca, { repetir: false }), S(img.lejos, { repetir: false }), S(img.plantas, { srgb: true, repetir: false, alfa: true })]);
   for (const t of [asfalto, tierra, grava, cerca, lejos]) t.colorSpace = THREE.SRGBColorSpace;
-  const T = { asfalto, asfaltoN, tierra, tierraN, grava, gravaN, cerca, lejos, mapa: mapaSuperficies(c), tomas: cal.sombras > 1 ? 3 : 1 };
+  const T = { asfalto, asfaltoN, tierra, tierraN, grava, gravaN, cerca, lejos, mapa: mapaSuperficies(c), ruido: texturaRuido(), tomas: cal.sombras > 1 ? 3 : 1 };
   const grupo = new THREE.Group(); escena.add(grupo); const fijo = (m, da = true, recibe = true) => { m.matrixAutoUpdate = false; m.castShadow = false; m.receiveShadow = recibe; if (da) { m.layers.enable(1); m.castShadow = true; } grupo.add(m); return m; };
 
   // --- suelos
@@ -54,6 +54,16 @@ export async function crearEscenario(escena, c, img, cal) {
 
   if (cal.plantas > 0) vegetacion(c, plantas, fijo, cal.plantas, TE.altura);
   return { grupo, T, altura: TE.altura, obstaculos: c.datos.edificios.filter(b => Math.hypot(b[0][0] - 400, b[0][1]) < 900) };
+}
+
+/** Ruido suave que se repite sin costuras, en dos campos independientes: manchas de polvo y de desgaste. Media .5 y desviación .16. */
+function texturaRuido(N = 256) {
+  const rnd = azar(917), D = new Uint8Array(N * N * 2);
+  for (let c = 0; c < 2; c++) {
+    const F = new Float32Array(N * N); for (let n = 8, a = 1; n < N; n *= 2, a *= .55) { const G = Float32Array.from({ length: n * n }, () => rnd() * 2 - 1), S = Float32Array.from({ length: N }, (_, x) => { const t = x * n / N % 1; return t * t * (3 - 2 * t); }); for (let y = 0; y < N; y++) { const j = (y * n / N | 0) * n, k = (j + n) % (n * n), sy = S[y]; for (let x = 0; x < N; x++) { const i = x * n / N | 0, q = (i + 1) % n, sx = S[x], u = G[j + i] + (G[j + q] - G[j + i]) * sx, v = G[k + i] + (G[k + q] - G[k + i]) * sx; F[y * N + x] += a * (u + (v - u) * sy); } } }
+    let m = 0, d = 0; for (const f of F) m += f / F.length; for (const f of F) d += (f - m) ** 2 / F.length; d = Math.sqrt(d); for (let i = 0; i < F.length; i++) D[i * 2 + c] = Math.max(0, Math.min(255, 127.5 + (F[i] - m) / d * .16 * 255));
+  }
+  const t = new THREE.DataTexture(D, N, N, THREE.RGFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t;
 }
 
 /** Mapa de superficies: rojo = pavimento, verde = caminos de tierra. */
@@ -138,6 +148,8 @@ function vegetacion(c, atlas, fijo, cant, altM) {
   const N = c.datos.vias.filter(v => /primary|secondary|trunk/.test(v.t)); for (const v of N) for (let i = 0; i + 1 < v.p.length; i++) { const a = v.p[i], b = v.p[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]); for (let t = 0; t < L; t += 13 + rnd() * 16) for (const s of [-1, 1]) { if (rnd() < .45) continue; const x = a[0] + (b[0] - a[0]) * t / L - (b[1] - a[1]) / L * s * 8.5, y = a[1] + (b[1] - a[1]) * t / L + (b[0] - a[0]) / L * s * 8.5; if (x < -700 || x > 1700 || !libre(x, y, 14)) continue; const e = rnd(); pon(e < .5 ? 4 : 3, x, y, e < .5 ? 8 + rnd() * 6 : 6 + rnd() * 3, .95, .8 + .35 * rnd()); } }
   for (const b of E) if (Math.abs(b[0][0] - 300) < 900 && Math.abs(b[0][1] + 200) < 700) for (let k = 0; k < 9; k++) { const q = b[rnd() * b.length | 0], x = q[0] + (rnd() - .5) * 34, y = q[1] + (rnd() - .5) * 34; if (!libre(x, y, 16) || cercaVia(x, y, 4)) continue; const e = rnd(); if (e < .35) pon(5, x, y, 5 + rnd() * 4, .55, .9 + .2 * rnd()); else if (e < .75) pon(3, x, y, 5 + rnd() * 4, .95, .85 + .3 * rnd()); else pon(2, x, y, 3 + rnd() * 1.4, 1.1, .85 + .3 * rnd()); }
   const mat = new THREE.MeshStandardMaterial({ map: atlas, alphaTest: .42, side: THREE.DoubleSide, roughness: .95, envMapIntensity: .9 }); mat.alphaToCoverage = true;
+  // las hojas reciben la luz del cielo por las dos caras: sin esto, el envés quedaría casi negro
+  mat.onBeforeCompile = (q) => { q.fragmentShader = q.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize( vNormal ), nonPerturbedNormal = normal;'); }; mat.customProgramCacheKey = () => 'matas';
   const M = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), col = new THREE.Color();
   tipos.forEach((L, t) => {
     const g = new THREE.BufferGeometry(), u0 = (t % 3) / 3, v0 = t < 3 ? .5 : 0, P = [], U = [], NN = [], I = [], n = 2; for (let k = 0; k < n; k++) { const a = k * Math.PI / n, cx = Math.cos(a) / 2, cz = Math.sin(a) / 2; P.push(-cx, 0, -cz, cx, 0, cz, cx, 1, cz, -cx, 1, -cz); U.push(u0 + .003, v0 + .003, u0 + .330, v0 + .003, u0 + .330, v0 + .497, u0 + .003, v0 + .497); for (const [e, y] of [[-1, .5], [1, .5], [1, 1.3], [-1, 1.3]]) { const x = cx * 1.4 * e, z = cz * 1.4 * e, h = Math.hypot(x, y, z); NN.push(x / h, y / h, z / h); } I.push(k * 4, k * 4 + 1, k * 4 + 2, k * 4, k * 4 + 2, k * 4 + 3); }

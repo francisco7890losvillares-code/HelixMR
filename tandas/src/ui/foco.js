@@ -1,5 +1,5 @@
 /** Recorrer los menús sin ratón: con la cruceta, el stick o las flechas se va al control más cercano en esa dirección. */
-const raiz = () => [...document.querySelectorAll('dialog[open]')].pop() ?? document.querySelector('#menu:not([hidden])');
+const raiz = () => [...document.querySelectorAll('dialog[open]')].pop() ?? document.querySelector('#menu:not([hidden]), #vitrina:not([hidden])');
 const activo = (r) => (r?.contains(document.activeElement) && document.activeElement !== r ? document.activeElement : null);
 const enfoca = (e) => { document.body.classList.add('foco'); e.focus({ preventScroll: true }); e.scrollIntoView({ block: e.closest('.fijo') ? 'nearest' : 'center', inline: 'nearest' }); };
 addEventListener('pointerdown', () => document.body.classList.remove('foco'), true);
