@@ -198,12 +198,13 @@ export class Circuito {
       const f = this.libre[l] = this._alisar(this.libre[l], 4, true), h = this.L / n * 0.75;
       for (let r = 0; r < 2; r++) { for (let i = 0; i < n; i++) f[(i + 1) % n] = Math.min(f[(i + 1) % n], f[i] + h); for (let i = n - 1; i >= 0; i--) f[i] = Math.min(f[i], f[(i + 1) % n] + h); }
     }
-    // Pianos: donde la trazada toca el borde (vértices y salidas)
+    // Pianos: donde la trazada toca el borde (vértices y salidas; en éstas siguen hasta que la moto se despega del borde)
     const w = this.datos.ancho / 2;
     for (let l = 0; l < 2; l++) {
       const sg = l ? -1 : 1, m = M();
       for (let i = 0; i < n; i++) {
         let cerca = 0, giro = 0; for (let j = -10; j <= 10; j++) { const q = (i + j + n) % n; cerca = Math.max(cerca, sg * traz[q] - (w - 1.75)); giro = Math.max(giro, Math.abs(this.k[q])); }
+        for (let j = -42; j < -10; j++) giro = Math.max(giro, -sg * this.k[(i + j + n) % n]);
         m[i] = cerca > 0 && giro > 0.0045 ? 1 : 0;
       }
       this._cerrar(m, 6, 7);
@@ -287,7 +288,7 @@ export class Circuito {
     S.hint = o.i; S.s = o.s; S.d = o.d;
     const d = o.d, ad = Math.abs(d), sg = l ? -1 : 1, w = this.v(this.w, o), f = ad - w;
     const zc = this.zEje(o), pz = this._pz, bk = this.v(this.b, o);
-    let z = zc + bk * d, zd = bk, zs = pz + this.v(this.dbs, o) * d, mu = 1, tipo = 0, rr = 0.014, am = 0.0011, fr = 1;
+    let z = zc + bk * d, zd = bk, zs = pz + this.v(this.dbs, o) * d, mu = 1, tipo = 0, rr = 0.014, am = 0.0011, fr = 1, suelta = 0;
     if (f > 0) {
       const wp = this.v(this.piano[l], o), franja = this.v(this.borde[l], o), tr = this.v(this.trans[l], o);
       const c = f < franja ? 0 : suave(0, tr, f - franja);
@@ -304,10 +305,10 @@ export class Circuito {
         mu = 0.93; tipo = 1; am = 0.0006;
       } else {
         const g0 = this.v(this.g0[l], o), g1 = this.v(this.g1[l], o);
-        if (g1 > g0 + 0.3 && f > g0 && f < g1) { mu = 0.52; tipo = 3; rr = 0.16; am = 0.011; fr = 0.75; } else { mu = 0.60; tipo = 2; rr = 0.075; am = 0.0075; fr = 0.8; }
-        if (f < 1.2 + wp) { const u = suave(wp, 1.2 + wp, f); am *= u; mu = 0.72 + (mu - 0.72) * u; }
+        if (g1 > g0 + 0.3 && f > g0 && f < g1) { mu = 0.23; tipo = 3; rr = 0.27; am = 0.014; fr = 0.75; suelta = 1; } else { mu = 0.46; tipo = 2; rr = 0.09; am = 0.0085; fr = 0.8; suelta = 1; }   // grava: casi sin agarre; tierra, poco
+        if (tipo === 2 && f < 2.6 + wp) { suelta = suave(wp + 0.2, 2.6 + wp, f); am *= suelta; mu = 0.88 + (mu - 0.88) * suelta; }   // pegado al asfalto, tierra pisada: da una oportunidad de volver
       }
-      if (tipo >= 2 && this.enBoxes(px, py)) { mu = 0.96; tipo = 4; rr = 0.014; am = 0.0015; }
+      if (tipo >= 2 && this.enBoxes(px, py)) { mu = 0.96; tipo = 4; rr = 0.014; am = 0.0015; suelta = 0; }
     } else {
       // Agarre: la trazada tiene goma; el resto, polvo del desierto
       const u = (d - this.v(this.traz, o)) / 2.3; mu = 0.955 + 0.05 * Math.exp(-u * u);
@@ -320,7 +321,8 @@ export class Circuito {
       zs += kx * o.ux + ky * o.uy; zd += -kx * o.uy + ky * o.ux;
     }
     const nx = -zs * o.ux + zd * o.uy, ny = -zs * o.uy - zd * o.ux, h = 1 / Math.sqrt(nx * nx + ny * ny + 1);
-    S.z = z; S.nx = nx * h; S.ny = ny * h; S.nz = h; S.mu = mu; S.tipo = tipo; S.rr = rr;
+    S.z = z; S.nx = nx * h; S.ny = ny * h; S.nz = h; S.mu = mu; S.tipo = tipo; S.rr = rr; S.suelta = suelta;
+    S.empuja = tipo === 3 ? 0.13 * ruido(px * 0.55, py * 0.55 + 9.1) : tipo === 2 ? 0.05 * ruido(px * 0.55, py * 0.55 + 9.1) : 0;   // las piedras apartan la rueda: parte de la carga, hacia la izquierda
     return S;
   }
 

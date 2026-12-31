@@ -3,9 +3,9 @@ import { AJUSTES } from './fisica/electronica.js';
 import { MOTOS, DE_SERIE } from './motos/catalogo.js';
 const CLAVE = 'tandas-opciones-2', ANTES = 'tandas-opciones-1';
 export const NIVELES = {
-  facil: { nombre: 'Fácil', texto: 'La moto sigue la trazada y frena sola si llegas pasado. Tú pones el gas y eliges por dónde ir.', op: { direccion: 'guiada', frenada: true, cambio: 'auto', limite: true, linea: true }, el: { tc: 4, abs: 3, cab: 3, fm: 3, pot: 3 } },
-  normal: { nombre: 'Normal', texto: 'Tú frenas, aceleras y llevas la dirección, con algo de ayuda para mantener la línea y un límite de inclinación.', op: { direccion: 'asistida', frenada: false, cambio: 'auto', limite: true, linea: true }, el: { tc: 3, abs: 2, cab: 2, fm: 3, pot: 3 } },
-  pro: { nombre: 'Pro', texto: 'Pides la inclinación directamente, cambias a mano y sin red: si te pasas de tumbar, de freno o de gas, te caes.', op: { direccion: 'libre', frenada: false, cambio: 'manual', limite: false, linea: false }, el: { tc: 2, abs: 1, cab: 1, fm: 3, pot: 3 } }
+  facil: { nombre: 'Fácil', texto: 'La moto sigue la trazada y frena sola si llegas pasado. Tú pones el gas y eliges por dónde ir.', op: { direccion: 'guiada', frenada: true, cambio: 'auto', linea: true }, el: { tc: 4, abs: 3, cab: 3, fm: 3, pot: 3 } },
+  normal: { nombre: 'Normal', texto: 'Tú frenas, aceleras y llevas la dirección, con algo de ayuda para mantener la línea. Si te pasas de gas o de freno en plena curva, te caes.', op: { direccion: 'asistida', frenada: false, cambio: 'auto', linea: true }, el: { tc: 3, abs: 2, cab: 2, fm: 3, pot: 3 } },
+  pro: { nombre: 'Pro', texto: 'Pides la inclinación directamente, cambias a mano y llevas poca electrónica: en curva, el gas y el freno hay que medirlos.', op: { direccion: 'libre', frenada: false, cambio: 'manual', linea: false }, el: { tc: 2, abs: 1, cab: 1, fm: 3, pot: 3 } }
 };
 const tactil = () => { try { return matchMedia('(pointer: coarse)').matches; } catch { return false; } };
 export const ponNivel = (o, k) => Object.assign(o, NIVELES[k].op, NIVELES[k].el);
@@ -14,7 +14,7 @@ export function porDefecto() { return { ...ponNivel({}, tactil() ? 'facil' : 'no
 /** Opciones guardadas. Las de la primera versión tenían el ABS y el anticaballito de sí o no y el control de tracción de 0 a 3. */
 function lee() {
   const g = JSON.parse(localStorage.getItem(CLAVE)); if (g) return g; const v = JSON.parse(localStorage.getItem(ANTES)); if (!v) return null;
-  const q = Object.keys(NIVELES).find(k => NIVELES[k].op.direccion === v.direccion && NIVELES[k].op.frenada === v.frenada && NIVELES[k].op.limite === v.limite), e = q ? NIVELES[q].el : { tc: [0, 1, 3, 4][v.tc] ?? 3, abs: v.abs ? 2 : 0, cab: v.caballito ? 2 : 0, fm: 3, pot: 3 };
+  const q = Object.keys(NIVELES).find(k => NIVELES[k].op.direccion === v.direccion && NIVELES[k].op.frenada === v.frenada), e = q ? NIVELES[q].el : { tc: [0, 1, 3, 4][v.tc] ?? 3, abs: v.abs ? 2 : 0, cab: v.caballito ? 2 : 0, fm: 3, pot: 3 };
   return { ...v, ...e };
 }
 export function carga() {

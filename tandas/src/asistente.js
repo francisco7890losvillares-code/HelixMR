@@ -9,12 +9,15 @@ const G = 9.81, clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 const suave = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const lleva = (x, obj, sube, baja, dt) => (obj > x ? Math.min(obj, x + sube * dt) : Math.max(obj, x - baja * dt));
 
+/** Lo que afloja solo un freno o un gas de todo o nada (tecla o pedal en pantalla) al tumbar, y lo que corrige de golpe una tecla de dirección (m/s² de lado, y más si se mantiene). */
+export const DOSIS = { freno: [0.45, 0.25], gas: [0.10], corrige: [6, 6] };
+
 export class Asistente {
   constructor(circuito, moto) {
     this.c = circuito; this.m = moto; this.guia = new Autopiloto(circuito, moto, 0.9); this.pide = { gas: 0, frenoDel: 0, frenoTras: 0, lean: 0 }; this.reset();
   }
 
-  reset() { this.dura = 0; this._g = 0; this.obj = 0; this.gas = 0; this.freno = 0; this.tras = 0; this.guia.reset(); }
+  reset() { this.dura = 0; this._g = 0; this.pulsa = 0; this.lado = 0; this.obj = 0; this.gas = 0; this.freno = 0; this.tras = 0; this.guia.reset(); }
 
   /** Inclinación que pide la pista un poco por delante, a la velocidad actual (con signo; + derecha). */
   necesaria() {
@@ -33,7 +36,7 @@ export class Asistente {
     const cr = -m.u[0] * guia.TY[j] + m.u[1] * guia.TX[j], pt = m.u[0] * guia.TX[j] + m.u[1] * guia.TY[j]; if (pt < 0) return null;            // va en sentido contrario
     let k = 0; for (let q = -2; q <= 2; q++) k += guia.k[(j + q * 2 + n) % n] / 5;
     const psi = Math.atan2(cr, pt) - G * Math.tan(clamp(m.lean, -1.1, 1.1)) / V * 0.45, fuera = Math.abs(guia.o.d ?? 0) > c.datos.ancho / 2 + 5, meta = -g * Math.min(fuera ? 0.6 : 0.36, 6.2 / V);
-    const dentro = -g * Math.sign(k), f = 0.66 + 0.38 * Math.max(0, dentro) - 0.36 * Math.max(0, -dentro), ay = f * V * V * k - 1.75 * V * clamp(psi - meta, -0.5, 0.5);
+    const tope = DOSIS.corrige[0] + DOSIS.corrige[1] * Math.min(1.2, this.pulsa), dentro = -g * Math.sign(k), f = 0.66 + 0.38 * Math.max(0, dentro) - 0.36 * Math.max(0, -dentro), ay = f * V * V * k - clamp(1.75 * V * clamp(psi - meta, -0.5, 0.5), -tope, tope);
     return clamp(-Math.atan(ay / G) * 1.03, -1.02, 1.02);
   }
 
@@ -41,7 +44,7 @@ export class Asistente {
   teclas(dt, g, V) {
     this.dura = g !== 0 && g === this._g ? this.dura + dt : 0; this._g = g; if (!g) return 0; const nec = this.necesaria()[g > 0 ? 0 : 1];
     const base = Math.min(0.46 - 0.31 * suave(10, 60, V), Math.atan((0.34 + 0.55 * clamp(this.dura - 0.5, 0, 1.6)) * Math.max(V, 1.2) / G));   // despacio, sin volantazos
-    return g * Math.min(this.m.ayudas.limite ? 1.02 : Math.min(0.90, this.m.topeLean - 0.05), base + 1.12 * nec);       // una tecla no mide: sin límite, tampoco pide más de lo que hay
+    return g * Math.min(1.02, base + 1.12 * nec);
   }
 
   /**
@@ -50,6 +53,7 @@ export class Asistente {
    */
   paso(dt, ent, ctl, op) {
     const { m, guia } = this, V = Math.max(0, m.vel), g = ent.giro, inc = Math.abs(m.lean);
+    const lado = Math.abs(g) < 0.1 ? 0 : Math.sign(g); this.pulsa = lado && lado === this.lado ? this.pulsa + dt : 0; this.lado = lado;       // lo que se lleva empujando hacia el mismo lado
     if (op.guiado) guia.desvio = lleva(guia.desvio, -4.2 * g, 3.4, 3.4, dt);          // el jugador elige la línea; la moto la sigue
     guia.ritmo = op.guiado ? 1 : op.asistida ? 0.93 : 0.96;                            // sin guía hace falta margen para corregir
     guia.mandos(dt, this.pide);
@@ -67,7 +71,11 @@ export class Asistente {
     // --- gas y frenos
     const dig = !ent.analogico; let gas = ent.gas, fre = ent.freno; if (m.ayudas.abs === 0 && (dig || ent.dedo)) fre *= 0.62;   // sin ABS, una tecla no estruja la maneta: volcaría siempre
     if (m.ayudas.cab === 0 && (dig || ent.dedo)) gas *= 1 - clamp(2.4 * (-m.del.defl - 0.42) + 0.5 * Math.max(0, -m._cabeceo()) * suave(0.10, 0.4, -m.del.defl), 0, 1);   // ni deja el gas a fondo volcando hacia atrás
-    this.gas = lleva(this.gas, gas, dig ? 4.2 : 12, dig ? 9 : 14, dt); this.freno = lleva(this.freno, fre, dig ? 4.5 : 12, dig ? 9 : 14, dt); this.tras = lleva(this.tras, ent.tras, 5, 9, dt);
+    // Una tecla o un pedal en la pantalla no miden: tumbado, el gas y el freno entran más despacio, para poder soltar a tiempo, y el
+    // freno aprieta menos, ya desde que se pide la curva. No llega a salvar: si no se suelta, la rueda se va igual
+    const todo = dig || ent.dedo, tumba = suave(0.30, 0.80, inc), D = DOSIS;
+    if (todo) { fre *= 1 - D.freno[0] * suave(0.26, 0.80, Math.max(inc, 0.9 * Math.abs(this.obj))) - D.freno[1] * suave(0.78, 1.0, inc); gas *= 1 - D.gas[0] * suave(0.62, 0.95, inc); }
+    this.gas = lleva(this.gas, gas, todo ? 4.2 - 2.0 * tumba : 12, todo ? 9 : 14, dt); this.freno = lleva(this.freno, fre, todo ? 4.5 - 3.1 * tumba : 12, todo ? 9 : 14, dt); this.tras = lleva(this.tras, ent.tras, 5, 9, dt);
     gas = this.gas; fre = this.freno;
     if (op.frenada && V > 8) { // frena y corta gas cuando se llega pasado a la curva
       const auto = this.pide.frenoDel; if (auto > 0.04 || guia.vObj < V - 0.8) { gas = Math.min(gas, this.pide.gas); fre = Math.max(fre, auto); }

@@ -2,13 +2,15 @@
  * Piloto automático: perfil de velocidad sobre la trazada y seguimiento de línea.
  * Sirve para la vuelta de demostración, la línea de ayuda y las pruebas sin jugador.
  */
+import { GOMAS } from '../fisica/reglaje.js';
+
 const G = 9.81, clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 
 export class Autopiloto {
   /** nivel: 1 = ritmo rápido de tandas; menos = más tranquilo. */
   constructor(circuito, moto, nivel = 1) {
     this.c = circuito; this.m = moto; this.nivel = nivel; this.o = {}; this.hint = -1; this.pide = 0; this.desvio = 0;   // desvio: metros a la izquierda de la trazada
-    this.ritmo = 1;                                  // parte de la velocidad del perfil a la que se quiere ir
+    this.ritmo = 1; this.goma = 1;                   // parte de la velocidad del perfil a la que se quiere ir, y la que permiten las gomas ahora
     this._linea(); this._perfil();
   }
 
@@ -22,10 +24,10 @@ export class Autopiloto {
     this.k = c._alisar(k, 3);
   }
 
-  /** Velocidad máxima en cada punto: agarre lateral, frenada y aceleración con círculo de fricción. */
+  /** Velocidad máxima en cada punto: agarre lateral (el del compuesto que lleve), frenada y aceleración con círculo de fricción. Hay que rehacerlo al cambiar el reglaje. */
   _perfil() {
     const { c, k, h } = this, n = c.n, f = this.m.f, m = this.m.m, niv = this.nivel, v = this.v = new Float64Array(n);
-    const ayMax = 1.0 * G * niv, axFr = 0.80 * G * niv, w = c.datos.ancho / 2;
+    const ayMax = 1.0 * G * niv * GOMAS[f.reglaje.goma].agarre, axFr = 0.80 * G * niv, w = c.datos.ancho / 2;
     for (let i = 0; i < n; i++) {
       const sg = Math.sign(k[i]) || 1, pend = c.b[i] * -sg;             // peralte a favor (+)
       const vert = c.dzs[(i + 6) % n] - c.dzs[(i + n - 6) % n], kv = vert / (12 * c.L / n); // cresta < 0
@@ -40,7 +42,9 @@ export class Autopiloto {
     let t = 0; for (let i = 0; i < n; i++) t += h[i] / v[i]; this.tiempoIdeal = t;
   }
 
-  reset() { this.hint = -1; this.pide = 0; this.desvio = 0; this.gas = 0; this.fre = 0; }
+  reset() { this.hint = -1; this.pide = 0; this.desvio = 0; this.gas = 0; this.fre = 0; this.goma = this._goma(); }
+  /** Con la goma fría, gastada o mal de presión se va más despacio: la velocidad en curva va con la raíz del agarre. */
+  _goma() { const a = Math.min(this.m.del.neu.goma, this.m.tras.neu.goma); return Math.sqrt(clamp(a / 0.98, 0.4, 1)); }
 
   /** Decide los mandos. Rellena ctl { gas, frenoDel, frenoTras, lean }. */
   mandos(dt, ctl) {
@@ -56,7 +60,7 @@ export class Autopiloto {
     const lag = 0.08 + 0.004 * V, T = 0.44 + lag, N = 6, hT = T / N; let L = m.lean, rl = m.refLean, rr = m.refRate, e1 = ex, v1 = er * V, sq = 0; const u = this.pide ?? 0;
     for (let q = 0; q < N; q++) {
       const ka = k[(i + Math.round(V * (q + 0.5) * hT / ds)) % n];
-      for (let r = 0; r < 4; r++) { const h = hT / 4, ac = clamp(21.2 * (u - rl) - 9.2 * rr, -9.5, 9.5); rr = clamp(rr + ac * h, -1.5, 1.5); rl += rr * h; L += (rl - L) * h / lag; }
+      for (let r = 0; r < 4; r++) { const h = hT / 4, ac = clamp(21.2 * (u - rl) - 9.2 * rr, -8.5, 8.5); rr = clamp(rr + ac * h, -1.4, 1.4); rl += rr * h; L += (rl - L) * h / lag; }
       const al = -G * Math.tan(clamp(L / 1.03, -1, 1)) - V * V * ka; e1 += v1 * hT + 0.5 * al * hT * hT; v1 += al * hT;
     }
     const j = (i + Math.round(V * T / ds)) % n;
@@ -66,7 +70,7 @@ export class Autopiloto {
     // inclinación geométrica + lo que pide el ancho del neumático - lo que ahorra el cuerpo descolgado
     let lean = -al * 1.03; const ge = 1 + clamp(V * V * (c.dzs[(j + 5) % n] - c.dzs[(j + n - 5) % n]) / (10 * ds) / G, -0.4, 0.2), lim = Math.atan(1.18 * Math.max(0.6, ge)) * (m.tras.neu.rho > 1.35 || m.del.neu.rho > 1.35 ? 0.9 : 1); ctl.lean = this.pide = clamp(lean, -lim, lim);
     // velocidad objetivo un poco por delante
-    const jv = (i + Math.max(1, Math.round(V * 0.10 / ds))) % n, ri = this.ritmo, vo = v[jv] * ri - clamp(Math.abs(ex) - 1.5, 0, 4) * 1.0, e = vo - V;
+    this.goma += (this._goma() - this.goma) * Math.min(1, dt / 1.5); const jv = (i + Math.max(1, Math.round(V * 0.10 / ds))) % n, ri = this.ritmo * this.goma, vo = v[jv] * ri - clamp(Math.abs(ex) - 1.5, 0, 4) * 1.0, e = vo - V;
     const inc = Math.abs(m.lean), ahead = v[(i + Math.round(V * 0.55 / ds)) % n] * ri;
     let gas = clamp(0.24 + e * 0.32 + (ahead - v[jv] * ri) * 0.10, 0, 1), fre = clamp((-e - 0.35) * 0.17 + clamp((v[jv] * ri - ahead) / (0.45 * 10.5), 0, 1.1) * 0.52, 0, 1);
     const sost = 0.20 * clamp((inc - 0.45) / 0.25, 0, 1) * clamp((e + 1.7) / 1.0, 0, 1); // hilo de gas en apoyo
