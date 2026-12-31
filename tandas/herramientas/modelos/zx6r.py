@@ -29,15 +29,20 @@ def nodos(solo=()):
     pon('pantalla', pantalla, uv=1.0, grupo='pantalla'); pon('cristales', cristales, grupo='cristal'); return N
 
 
-def exporta(sal, N, meta, con_luz=True):
-    """Calcula la luz ambiente de cada pieza, quita lo que queda encerrado y escribe el modelo."""
+def exporta(sal, N, meta, con_luz=True, tapan={}):
+    """Calcula la luz ambiente de cada pieza, quita lo que queda encerrado y escribe el modelo.
+
+    tapan = { nombre: [mallas] }: piezas de otro modelo. Si el nombre es de una de estas piezas, dan sombra sólo a esa, sin quitarle nada
+    (es para prestarla a varias motos); si no, dan sombra a todas menos a lo que gira."""
     print(f'piezas: {time.time() - t0:.1f} s')
     if con_luz:
         mallas = {d['nombre']: d['malla'] for d in N if d['nombre'] not in SIN_LUZ}
         for d in N:
             n = d['nombre']
             if n not in mallas: continue
-            d['ao'], ve = oclusion(mallas[n], [m for k, m in mallas.items() if n not in GIRAN or k in GIRAN[n]], alcance=.12 if n in GIRAN else .38, visible=True); d['total'] = len(ve); d['malla'], d['ao'] = mallas[n].filtra(ve), d['ao'][ve]      # fuera lo que queda encerrado
+            otras = [mallas[n]] if n in tapan else [m for k, m in mallas.items() if n not in GIRAN or k in GIRAN[n]]; de_fuera = [] if n in GIRAN else [m for k, v in tapan.items() if k not in mallas for m in v]; d['ao'], ve = oclusion(mallas[n], otras + de_fuera, alcance=.12 if n in GIRAN else .38, visible=True)
+            if n in tapan: d['ao'] = oclusion(mallas[n], [mallas[n], *tapan[n]], alcance=.38)
+            d['total'] = len(ve); d['malla'], d['ao'] = mallas[n].filtra(ve), d['ao'][ve]      # fuera lo que queda encerrado
     for d in N: print(f"{d['nombre']:12s} {len(d['malla']):6d}" + (f" de {d['total']}" if 'total' in d else ''))
     print(empaqueta(sal, N, meta), f'{time.time() - t0:.1f} s')
 

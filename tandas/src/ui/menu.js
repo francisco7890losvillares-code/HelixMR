@@ -21,7 +21,7 @@ export class Menu {
   constructor(J) {
     this.J = J; const op = J.op; this.refresca = [];
     this.refresca.push(radios($('#motos'), [...Object.values(MOTOS).map(q => [q.id, q.modelo, q.marca]), ...PROXIMAS.map(q => [q.modelo, q.modelo, `${q.marca}, próximamente`, true])], () => op.moto, (id) => J.eligeMoto(id)));
-    this.refresca.push(() => { const f = MOTOS[op.moto]; $('#ficha').textContent = `${f.cilindrada} cc, ${f.potenciaCV} CV y ${f.pesoKg} kg en orden de marcha. ${f.descripcion}${f.datos ? ` Basada en el mod de ${f.datos.de} para ${f.datos.para}.` : ''}`; $('#v-titulo').textContent = `${f.marca} ${f.modelo}`; });
+    this.refresca.push(() => { const f = MOTOS[op.moto], n = J.falta; $('#ficha').textContent = n ? `No se ha podido bajar la ${n.marca} ${n.modelo}. Comprueba la conexión y vuelve a elegirla.` : `${f.cilindrada} cc, ${f.potenciaCV} CV y ${f.pesoKg} kg en orden de marcha. ${f.descripcion}${f.datos ? ` Basada en el mod de ${f.datos.de} para ${f.datos.para}.` : ''}`; $('#v-titulo').textContent = `${f.marca} ${f.modelo}`; });
     this.refresca.push(radios($('#circuitos'), Object.values(CIRCUITOS).map(q => [q.id, q.corto, q.sitio]), () => op.circuito, (id) => J.eligeCircuito(id)), () => this.plano());
     const cambia = () => { guarda(op); J.aplica(); this.pinta(); }, nivel = (caja) => this.refresca.push(radios(caja, Object.entries(NIVELES).map(([k, q]) => [k, q.nombre]), () => nivelDe(op), (k) => { ponNivel(op, k); cambia(); }));
     nivel($('#niveles')); this.refresca.push(() => { const k = nivelDe(op); $('#t-nivel').textContent = !k ? 'Ayudas a tu medida. Puedes cambiarlas una a una en los ajustes.' : NIVELES[k].texto + (deSerie(op, k) ? '' : ' Con la electrónica a tu gusto.'); });

@@ -1,6 +1,6 @@
 /** Tandas: arranque, bucle principal y reglas del juego. */
 import * as THREE from 'three';
-import { bytes, imagen, json } from './recursos.js';
+import { aparte, bytes, imagen, json } from './recursos.js';
 import { crearRender, crearSol } from './vista/nucleo.js';
 import { crearCielo } from './vista/cielo.js';
 import { crearEscenario } from './vista/escenario.js';
@@ -16,7 +16,7 @@ import { tras, otraVez, marchaPara } from './pista/vuelve.js';
 import { LIMITE } from './pista/box.js';
 import { Moto } from './fisica/moto.js';
 import { cambioAutomatico } from './fisica/cambio.js';
-import { MOTOS } from './motos/catalogo.js';
+import { MOTOS, DE_SERIE } from './motos/catalogo.js';
 import { CIRCUITOS } from './circuitos/catalogo.js';
 import { Asistente } from './asistente.js';
 import { Entrada } from './entrada.js';
@@ -42,7 +42,7 @@ class Juego {
     av(72, 'Trazando el circuito'); await turno(); const img = this.img = {}; for (const k of ['asfalto', 'asfaltoN', 'tierra', 'tierraN', 'grava', 'gravaN', 'plantas']) img[k] = await imagen(k);
     try { await Promise.race([Promise.all(['500', '700', '800', 'italic 800'].map(q => document.fonts.load(`${q} 40px "Saira Condensed"`))), new Promise(r => setTimeout(r, 1500))]); } catch { /* con la letra del sistema */ }   // antes de dibujar carteles y neumáticos
     const e = this.escena = new THREE.Scene(); crearCielo(e, this.r); this.sol = crearSol(e, this.cal); av(76, 'Levantando el terreno'); await turno(); await this.traza(this.op.circuito);
-    av(88, 'Preparando la moto'); await turno(); this.modelos = {}; this.velo = new THREE.MeshStandardMaterial({ color: 0x9fd2ff, emissive: 0x1d3a55, roughness: .5, alphaHash: true, opacity: .52 }); this.sonido = new Sonido(); await this.monta(this.op.moto); try { this.cams.calma = matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { /* sin preferencia */ }
+    av(88, 'Preparando la moto'); await turno(); this.modelos = {}; this.velo = new THREE.MeshStandardMaterial({ color: 0x9fd2ff, emissive: 0x1d3a55, roughness: .5, alphaHash: true, opacity: .52 }); this.sonido = new Sonido(); await this.estrena(av); try { this.cams.calma = matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { /* sin preferencia */ }
     this.par = new Particulas(e); this.marcas = new Marcas(e); this.penumbra = new Penumbra(e); this.visera = new Visera(e);
     this.ctl = { gas: 0, frenoDel: 0, frenoTras: 0, lean: 0 }; this.pos = { s: 0, d: 0, i: 0 }; this.acu = 0; this.ms = 0; this.t = 0; this.estado = 'menu'; this.pausado = false; this.escala = 1; this.pose = () => this._pose();
     this.entrada = new Entrada((a) => this.pulsa(a), this.op); this.entrada.tactil($('#tactil')); for (const b of document.querySelectorAll('#tactil [data-a]')) b.addEventListener('click', () => this.pulsa(b.dataset.a));
@@ -67,16 +67,20 @@ class Juego {
   }
 
   // ------------------------------------------------------------------ motos
-  /** Modelo 3D ya leído. Las piezas que una moto no trae se las presta otra, puestas en su sitio y a su escala. */
-  async modelo(id) {
-    const g = this.modelos; if (g[id]) return g[id]; const A = leeModelo(await bytes(id)), p = A.meta.presta;
-    if (p) { const B = await this.modelo(p.de); for (const k in p.piezas) { const [x, y, z, escala = 1] = p.piezas[k]; A.nodos[k] = { ...B.nodos[k], pivote: [x, y, z], escala }; } } return g[id] = A;
+  /** Modelo 3D ya leído. Las piezas que una moto no trae se las presta otra, puestas en su sitio y a su escala. Los que van aparte se bajan a la vez. */
+  async modelo(id, avisa) {
+    const g = this.modelos; if (g[id]) return g[id]; const [, L = 1, de] = aparte(id) ?? [], otro = de && !g[de], Lo = otro ? aparte(de)?.[1] ?? 0 : 0; let a = 0, b = 0; const di = () => avisa?.((a * L + b * Lo) / (L + Lo)), Q = otro && this.modelo(de, (k) => { b = k; di(); }); if (Q) Q.catch(() => { });
+    const A = leeModelo(await bytes(id, (k) => { a = k; di(); })), p = A.meta.presta; if (p) { const B = await (Q || this.modelo(p.de)); for (const k in p.piezas) { const [x, y, z, escala = 1] = p.piezas[k]; A.nodos[k] = { ...B.nodos[k], pivote: [x, y, z], escala }; } } return g[id] = A;
   }
   /** Pone la moto en el juego: su física, sus ayudas, su cronómetro, su sonido y su modelo, con el del fantasma. */
-  async monta(id) {
-    const f = MOTOS[id], { escena: e, M: M0, F: F0 } = this, A = await this.modelo(id), B = await this.modelo('piloto'), M = new Moto3D(f, A, B, { aniso: this.cal.aniso, sombra: true, fino: this.cal.fino, colores: colorDe(this.op, id) }), F = new Moto3D(f, A, B, { fantasma: this.velo }); F.raiz.visible = false; M0?.retira(); F0?.retira(); e.add(M.raiz, F.raiz);
+  async monta(id, avisa) {
+    const f = MOTOS[id], { escena: e, M: M0, F: F0 } = this, A = await this.modelo(id, avisa), B = await this.modelo('piloto'), M = new Moto3D(f, A, B, { aniso: this.cal.aniso, sombra: true, fino: this.cal.fino, colores: colorDe(this.op, id) }), F = new Moto3D(f, A, B, { fantasma: this.velo }); F.raiz.visible = false; M0?.retira(); F0?.retira(); e.add(M.raiz, F.raiz);
     this.ficha = f; this.M = M; this.F = F; this.mF = { q: [1, 0, 0, 0], p: [0, 0, 0], u: new Float64Array(11), delta: 0, zf: f.susp.del.estatico, zc: 0, th: 0, del: { giro: 0 }, tras: { giro: 0 }, gasEf: 0, frenoDelEf: 0, frenoTrasEf: 0, embrague: 1, ax: 0, cuerpo: [0, 0, 0], acople: 0, lean: 0, vel: 30 };
     this.m = new Moto(f, reglajeDe(this.op, id)); this.empareja(); this.hud.moto(this.m.f); this.sonido.moto(f); M.calza(this.m.f);
+  }
+  /** La primera moto: la última que se usó o, si su modelo va aparte y no se puede bajar, la de serie. */
+  async estrena(av) {
+    const f = MOTOS[this.op.moto]; try { await this.monta(f.id, (k) => av(88, `Bajando la ${f.marca} ${f.modelo}: ${Math.round(k * 100)} %`)); } catch (e) { if (f.id === DE_SERIE) throw e; console.warn(e); this.falta = f; this.op.moto = DE_SERIE; await this.monta(DE_SERIE); }
   }
   /** ¿Hay cambios en la puesta a punto que la moto aún no lleva puestos? */
   /** La salida del box en marcha, o null si ya se está en la pista. */
@@ -88,14 +92,22 @@ class Juego {
   reglado() { if (this.estado === 'menu') { if (this.pendiente) { this.calibra(); this.parrilla(); } } else if (this.enGaraje) { if (this.pendiente) this.enBox(); } else this.menu.box(); }
   /** Parada dentro del garaje, sin haber salido aún: ahí se le puede tocar todo. */
   get enGaraje() { const p = this.m.p; return this.estado === 'pista' && !!this.salida && this.m.vel < .5 && this.c.box.local(p[0], p[1])[1] > .5; }
-  eligeMoto(id) { this.op.moto = id; return this.releva(); }
+  eligeMoto(id) { this.op.moto = id; this.falta = null; return this.releva(); }
   eligeCircuito(id) { this.op.circuito = id; return this.releva(); }
-  /** Pone la moto y el circuito elegidos en el menú. Hay que leer un modelo o levantar un paisaje entero: mientras, la pantalla se funde. */
+  /**
+   * Pone la moto y el circuito elegidos en el menú. Hay que leer un modelo o levantar un paisaje entero: mientras, la pantalla se
+   * funde. Si la moto hay que bajarla y no se puede, se queda la que había y el menú lo cuenta (falta).
+   */
   releva() {
     guarda(this.op); this.menu.pinta(); return this.cambio ??= (async () => {
       const f = $('#fundido'), o = this.op, otro = () => o.circuito !== this.c.id; f.textContent = otro() ? `Levantando el ${CIRCUITOS[o.circuito].nombre}…` : ''; f.className = 'on'; await new Promise(r => setTimeout(r, 190));
-      try { while (otro() || this.ficha.id !== o.moto) { await turno(); if (otro()) { await this.traza(o.circuito); if (this.ficha.id === o.moto) this.empareja(); } if (this.ficha.id !== o.moto) await this.monta(o.moto); await this.compila(); } this.aplica(); if (this.vit) { this.vit = null; this.vitrina(true); } else this.parrilla(); this.menu.pinta(); this.dibuja(.016); } finally { this.cambio = null; f.className = ''; }
+      try { while (otro() || this.ficha.id !== o.moto) { await turno(); if (otro()) { await this.traza(o.circuito); if (this.ficha.id === o.moto) this.empareja(); } if (this.ficha.id !== o.moto) await this.trae(o.moto, f); await this.compila(); } this.aplica(); if (this.vit) { this.vit = null; this.vitrina(true); } else this.parrilla(); this.menu.pinta(); this.dibuja(.016); } finally { this.cambio = null; f.className = ''; }
     })();
+  }
+
+  async trae(id, f) {
+    const q = MOTOS[id]; let va = true; try { await this.monta(id, (k) => { if (va) f.textContent = `Bajando la ${q.marca} ${q.modelo}: ${Math.round(k * 100)} %`; }); }
+    catch (e) { console.warn(e); if (this.op.moto === id) { this.op.moto = this.ficha.id; this.falta = q; guarda(this.op); } } finally { va = false; f.textContent = ''; }
   }
 
   /** Prepara los programas gráficos antes de dibujar: a la vez y sin congelar la página, que en Windows tardan. */
