@@ -14,14 +14,14 @@ import { Autopiloto } from './pista/autopiloto.js';
 import { Choques } from './pista/choques.js';
 import { Moto } from './fisica/moto.js';
 import { cambioAutomatico } from './fisica/cambio.js';
-import { ZX6R } from './motos/zx6r.js';
+import { MOTOS } from './motos/catalogo.js';
 import { Asistente } from './asistente.js';
 import { Entrada } from './entrada.js';
 import { Crono, mmss, signo } from './crono.js';
 import { Hud } from './ui/hud.js';
 import { Menu } from './ui/menu.js';
 import { Sonido } from './sonido/sonido.js';
-import { carga, calidad, guarda } from './opciones.js';
+import { carga, calidad, guarda, colorDe } from './opciones.js';
 import { prepara } from './descarga.js';
 import { AJUSTES, AJUSTE, BASE } from './fisica/electronica.js';
 
@@ -32,21 +32,39 @@ const turno = () => new Promise(r => { let h = 0; const f = () => { if (!h++) r(
 
 class Juego {
   async carga(av) {
-    this.op = carga(); this.cal = calidad(this.op); this.ficha = ZX6R; const lienzo = $('#lienzo'); this.r = crearRender(lienzo, this.cal); this.lienzo = lienzo;
+    this.op = carga(); this.cal = calidad(this.op); const lienzo = $('#lienzo'); this.r = crearRender(lienzo, this.cal); this.lienzo = lienzo;
     av(72, 'Trazando el circuito'); await turno(); const c = this.c = new Circuito(await json('almeria'));
     av(76, 'Levantando el terreno'); await turno(); const img = {}; for (const k of ['asfalto', 'asfaltoN', 'tierra', 'tierraN', 'grava', 'gravaN', 'cerca', 'lejos', 'plantas']) img[k] = await imagen(k);
     const e = this.escena = new THREE.Scene(); crearCielo(e, this.r); this.sol = crearSol(e, this.cal, new THREE.Vector3(560, 0, 128), 760); this.esc = await crearEscenario(e, c, img, { ...this.cal, plantas: 1 });
-    av(88, 'Preparando la moto'); await turno(); const A = leeModelo(await bytes('zx6r')), B = leeModelo(await bytes('piloto')); this.M = new Moto3D(ZX6R, A, B, { aniso: this.cal.aniso, sombra: true, fino: this.cal.fino, colores: this.op.colores }); e.add(this.M.raiz);
-    this.F = new Moto3D(ZX6R, A, B, { fantasma: new THREE.MeshStandardMaterial({ color: 0x9fd2ff, emissive: 0x1d3a55, roughness: .5, alphaHash: true, opacity: .52 }) }); this.F.raiz.visible = false; e.add(this.F.raiz); this.mF = { q: [1, 0, 0, 0], p: [0, 0, 0], u: new Float64Array(11), delta: 0, zf: ZX6R.susp.del.estatico, th: 0, del: { giro: 0 }, tras: { giro: 0 }, gasEf: 0, frenoDelEf: 0, frenoTrasEf: 0, embrague: 1, ax: 0, cuerpo: [0, 0, 0], acople: 0, lean: 0, vel: 30 };
-    this.m = new Moto(ZX6R); this.A = new Asistente(c, this.m); this.auto = new Autopiloto(c, this.m, 0.97); this.choques = new Choques(c, this.esc.obstaculos); this.cams = new Camaras(c, this.esc.altura); try { this.cams.calma = matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { /* sin preferencia */ }
-    this.par = new Particulas(e); this.marcas = new Marcas(e); this.linea = new Linea(e, c, this.A.guia); this.visera = new Visera(e); this.crono = new Crono(c.L, 'tandas-almeria-zx6r-1'); this.cronoDemo = new Crono(c.L, null); this.sonido = new Sonido();
+    av(88, 'Preparando la moto'); await turno(); this.modelos = {}; this.velo = new THREE.MeshStandardMaterial({ color: 0x9fd2ff, emissive: 0x1d3a55, roughness: .5, alphaHash: true, opacity: .52 }); this.hud = new Hud(c); this.sonido = new Sonido(); await this.monta(this.op.moto);
+    this.choques = new Choques(c, this.esc.obstaculos); this.cams = new Camaras(c, this.esc.altura); try { this.cams.calma = matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { /* sin preferencia */ }
+    this.par = new Particulas(e); this.marcas = new Marcas(e); this.linea = new Linea(e, c, this.A.guia); this.visera = new Visera(e);
     this.ctl = { gas: 0, frenoDel: 0, frenoTras: 0, lean: 0 }; this.pos = { s: 0, d: 0, i: 0 }; this.acu = 0; this.ms = 0; this.t = 0; this.estado = 'menu'; this.pausado = false; this.escala = 1; this.pose = () => this._pose();
     this.entrada = new Entrada((a) => this.pulsa(a), this.op); this.entrada.tactil($('#tactil')); for (const b of document.querySelectorAll('#tactil [data-a]')) b.addEventListener('click', () => this.pulsa(b.dataset.a));
-    this.hud = new Hud(c, ZX6R); this.aplica(); this.menu = new Menu(this); this.tamano(); this.parrilla();
+    this.aplica(); this.menu = new Menu(this); this.tamano(); this.parrilla();
     await this.compila(av); this.dibuja(.016);
     addEventListener('resize', () => this.tamano()); document.addEventListener('visibilitychange', () => { if (document.hidden && this.estado === 'pista') this.pausa(); });
     addEventListener('pointerdown', (q) => { if (q.pointerType === 'touch' && this.estado === 'pista') this.tactil(true); }); addEventListener('keydown', () => { if (this.estado === 'pista' && this.entrada.modo === 'teclado') this.tactil(false); }); lienzo.addEventListener('click', () => { if (this.estado === 'demo' && this.tEst > 1) this.alMenu(); }); this.gira(lienzo);
     lienzo.addEventListener('webglcontextlost', (q) => { q.preventDefault(); if (this.estado === 'pista') this.pausa(); }); this.menu.muestra(true);
+  }
+
+  // ------------------------------------------------------------------ motos
+  /** Modelo 3D ya leído. Las piezas que una moto no trae se las presta otra, puestas en su sitio y a su escala. */
+  async modelo(id) {
+    const g = this.modelos; if (g[id]) return g[id]; const A = leeModelo(await bytes(id)), p = A.meta.presta;
+    if (p) { const B = await this.modelo(p.de); for (const k in p.piezas) { const [x, y, z, escala = 1] = p.piezas[k]; A.nodos[k] = { ...B.nodos[k], pivote: [x, y, z], escala }; } } return g[id] = A;
+  }
+  /** Pone la moto en el juego: su física, sus ayudas, su cronómetro, su sonido y su modelo, con el del fantasma. */
+  async monta(id) {
+    const f = MOTOS[id], { c, escena: e, M: M0, F: F0 } = this, A = await this.modelo(id), B = await this.modelo('piloto'), M = new Moto3D(f, A, B, { aniso: this.cal.aniso, sombra: true, fino: this.cal.fino, colores: colorDe(this.op, id) }), F = new Moto3D(f, A, B, { fantasma: this.velo }); F.raiz.visible = false; M0?.retira(); F0?.retira(); e.add(M.raiz, F.raiz);
+    this.ficha = f; this.M = M; this.F = F; this.mF = { q: [1, 0, 0, 0], p: [0, 0, 0], u: new Float64Array(11), delta: 0, zf: f.susp.del.estatico, th: 0, del: { giro: 0 }, tras: { giro: 0 }, gasEf: 0, frenoDelEf: 0, frenoTrasEf: 0, embrague: 1, ax: 0, cuerpo: [0, 0, 0], acople: 0, lean: 0, vel: 30 };
+    this.m = new Moto(f); this.A = new Asistente(c, this.m); this.auto = new Autopiloto(c, this.m, 0.97); this.linea?.velocidades(this.A.guia); this.crono = new Crono(c.L, `tandas-almeria-${id}-1`); this.cronoDemo = new Crono(c.L, null); this.hud.moto(f); this.sonido.moto(f);
+  }
+  /** Elige moto en el menú. La primera vez hay que leer su modelo: mientras, la pantalla se funde. */
+  eligeMoto(id) {
+    this.op.moto = id; guarda(this.op); this.menu.pinta(); return this.cambio ??= (async () => {
+      const f = $('#fundido'); f.className = 'on'; await new Promise(r => setTimeout(r, 190)); try { while (this.ficha.id !== this.op.moto) { await turno(); await this.monta(this.op.moto); } this.aplica(); if (this.vit) { this.vit = null; this.vitrina(true); } else this.parrilla(); this.menu.pinta(); this.dibuja(.016); } finally { this.cambio = null; f.className = ''; }
+    })();
   }
 
   /** Prepara los programas gráficos antes de dibujar: a la vez y sin congelar la página, que en Windows tardan. */
@@ -59,7 +77,7 @@ class Juego {
   // ------------------------------------------------------------------ opciones y tamaño
   aplica() {
     const o = this.op, m = this.m, cal = calidad(this.apurado && o.calidad === 'auto' ? { calidad: 'baja' } : o); m.ayudas = this.estado === 'demo' ? { ...BASE, limite: true, auto: true } : { tc: o.tc, abs: o.abs, cab: o.cab, fm: o.fm, pot: o.pot, limite: o.limite, auto: o.cambio === 'auto' }; this.opA = { guiado: o.direccion === 'guiada', asistida: o.direccion === 'asistida', frenada: o.frenada }; this.sonido.vol = o.volumen; this.hud.electronica(m.ayudas, o.ajuste);
-    this.M.pinta(o.colores); this.M.detalle(cal.fino); $('#telemetria').hidden = !o.telemetria; $('#tactil').classList.toggle('manual', o.cambio === 'manual'); document.body.classList.toggle('zurdo', o.pedales === 'izq'); for (const k of ['esencial', 'nada']) $('#hud').classList.toggle(k, o.marcador === k); this.hud.mide(o, this.conTactil); if (!this.opA.guiado) this.A.guia.desvio = 0;
+    this.M.pinta(colorDe(o, this.ficha.id)); this.M.detalle(cal.fino); $('#telemetria').hidden = !o.telemetria; $('#tactil').classList.toggle('manual', o.cambio === 'manual'); document.body.classList.toggle('zurdo', o.pedales === 'izq'); for (const k of ['esencial', 'nada']) $('#hud').classList.toggle(k, o.marcador === k); this.hud.mide(o, this.conTactil); if (!this.opA.guiado) this.A.guia.desvio = 0;
     if (cal.sombras !== this.cal.sombras) for (const [l, t] of [[this.sol.fija, cal.sombras > 1 ? 4096 : 2048], [this.sol.movil, cal.sombras > 1 ? 2048 : 1024]]) { l.shadow.mapSize.set(t, t); l.shadow.map?.dispose(); l.shadow.map = null; l.shadow.needsUpdate = true; }
     if (!this._pl || cal.plantas !== this.cal.plantas) { this._pl = true; this.esc.grupo.traverse(q => { if (q.userData.matas) q.count = Math.round(q.userData.matas * cal.plantas); }); this.sol.fija.shadow.needsUpdate = true; }
     if (cal.dpr !== this.cal.dpr || cal.escala !== this.cal.escala) this.escala = 1; this.cal = cal; if (this.menu) this.tamano();
@@ -83,7 +101,7 @@ class Juego {
   gomas(d, t) { this.m.del.neu.reset(d); this.m.tras.neu.reset(t); }
   parrilla() { this.coloca(this.c.L - 13.6, 3.75, 0, 1); this.gomas(58, 64); }
   /** Expositor: la moto de cerca, para girarla y elegir colores. */
-  vitrina(si) { if (!!this.vit === si) return; this.vit = si ? { az: .72, el: .15, d: 1, quieta: 0, piloto: false, alto: 0, tapa: .2 } : null; if (si) this.coloca(this.c.L - 16.8, -1.25, 0, 1); else this.parrilla(); this.M.piloto.visible = !si; this.menu.vitrina(si); }   // en el centro de la pista, lejos del muro
+  vitrina(si) { if (this.cambio) { this.cambio.then(() => this.vitrina(si)); return; } if (!!this.vit === si) return; this.vit = si ? { az: .72, el: .15, d: 1, quieta: 0, piloto: false, alto: 0, tapa: .2 } : null; if (si) this.coloca(this.c.L - 16.8, -1.25, 0, 1); else this.parrilla(); this.M.piloto.visible = !si; this.menu.vitrina(si); }   // en el centro de la pista, lejos del muro
   /** Arrastrar, pellizcar y rueda sobre la moto del expositor. */
   gira(z) {
     const D = new Map(), acerca = (k) => { const v = this.vit; v.d = clamp(v.d * k, .38, 1.6); v.quieta = 0; }, sep = () => { const [a, b] = [...D.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
@@ -99,7 +117,7 @@ class Juego {
   entra(estado) { if (this.vit) this.vitrina(false); this.estado = estado; this.tEst = 0; this.pausado = false; this.cams.corta(); clearTimeout(this._cola); document.activeElement?.blur?.(); this.menu.muestra(estado === 'menu'); $('#hud').hidden = estado === 'menu'; this.aplica(); this.entrada.suelta(); this.entrada.activo = estado !== 'menu'; if (estado !== 'pista') this.tactil(false); }
 
   sale() {
-    this.sonido.arranca(); this.parrilla(); this.crono.reset(); this.hud.reinicia(); this.difs = []; this.entra('pista'); const t = this.entrada.modo === 'tactil' || (this.entrada.modo === 'teclado' && (() => { try { return matchMedia('(pointer: coarse)').matches; } catch { return false; } })()); this.tactil(t);
+    this.sonido.arranca(); if (this.cambio) { this.cambio.then(() => this.sale()); return; } this.parrilla(); this.crono.reset(); this.hud.reinicia(); this.difs = []; this.entra('pista'); const t = this.entrada.modo === 'tactil' || (this.entrada.modo === 'teclado' && (() => { try { return matchMedia('(pointer: coarse)').matches; } catch { return false; } })()); this.tactil(t);
     const b = (id) => this.boton(id), el = [b('elSig'), b('elMenos'), b('elMas')].every(Boolean);
     if (t) this.consejos(`Arrastra con el pulgar ${this.op.pedales === 'izq' ? 'derecho' : 'izquierdo'} para inclinar. Gas y freno, al otro lado.`, 'Electrónica en marcha: toca el nombre para cambiar de ajuste, y − o + para bajarlo o subirlo.');
     else this.consejos(`${b('gas') ?? 'Sin asignar'}, gas. ${b('freno') ?? 'Sin asignar'}, freno. ${b('izq') ?? 'Sin asignar'} y ${b('der') ?? 'sin asignar'}, inclinar.${b('camara') ? ` ${b('camara')} cambia de cámara.` : ''}`, el && `Electrónica en marcha: ${b('elSig')} elige el ajuste, y ${b('elMenos')} y ${b('elMas')} lo bajan y lo suben.`);
@@ -108,8 +126,8 @@ class Juego {
   boton(id) { const e = this.entrada, p = e.modo === 'mando' ? e.ficha() : null; return e.con.nombre(id, p ? 'b' : 'k', p); }
   consejos(...L) { clearTimeout(this._cola); const f = () => { const t = L.shift(); if (!t || this.estado === 'menu') return; this.consejo(t, 7000); this._cola = setTimeout(f, 7600); }; f(); }
   /** Coloca la moto rodando en s a la velocidad que lleva ahí el piloto automático. */
-  lanza(s) { const v = this.auto.v[this.c.indice(s) | 0] * .96; let g = 1; while (g < 6 && v / .315 * this.m.relacion(g) * 9.549 > 12200) g++; this.coloca(s, null, v, g); }
-  demo() { this.sonido.arranca(); this.lanza(this.c.L - 210); this.gomas(60, 70); this.cronoDemo.reset(); this.hud.reinicia(); this.difs = []; this.entra('demo'); this.camDemo = 'tv'; this.tCam = 0; this.camFija = false; const c = this.boton('camara'); this.consejo(this.entrada.modo === 'tactil' ? 'Vuelta de demostración. Toca la pantalla para volver al menú.' : `Vuelta de demostración.${c ? ` ${c} cambia de cámara.` : ''} ${this.entrada.modo === 'mando' ? this.boton('pausa') ?? 'Esc' : 'Esc'} vuelve al menú.`, 7000); }
+  lanza(s) { const v = this.auto.v[this.c.indice(s) | 0] * .96; let g = 1; const f = this.ficha; while (g < f.marchas.length && v / f.neumaticos.tras.R * this.m.relacion(g) * 9.549 > .81 * f.motor.subir) g++; this.coloca(s, null, v, g); }
+  demo() { this.sonido.arranca(); if (this.cambio) { this.cambio.then(() => this.demo()); return; } this.lanza(this.c.L - 210); this.gomas(60, 70); this.cronoDemo.reset(); this.hud.reinicia(); this.difs = []; this.entra('demo'); this.camDemo = 'tv'; this.tCam = 0; this.camFija = false; const c = this.boton('camara'); this.consejo(this.entrada.modo === 'tactil' ? 'Vuelta de demostración. Toca la pantalla para volver al menú.' : `Vuelta de demostración.${c ? ` ${c} cambia de cámara.` : ''} ${this.entrada.modo === 'mando' ? this.boton('pausa') ?? 'Esc' : 'Esc'} vuelve al menú.`, 7000); }
   alMenu() { this.entra('menu'); this.parrilla(); this.menu.pinta(); }
   pausa() { if (this.pausado || this.estado !== 'pista') return; this.pausado = true; this.entrada.suelta(); this.entrada.activo = false; this.menu.abre('pausa'); $('#seguir').focus(); }
   sigue() { const d = $('#pausa'); if (d.open) d.close(); this.pausado = false; this.tAnt = undefined; this.entrada.suelta(); this.entrada.activo = this.estado !== 'menu'; document.activeElement?.blur?.(); }

@@ -1,12 +1,12 @@
 /** Menú principal, ajustes y pausa. Sólo toca el DOM y avisa al juego de lo que se elige. */
-import { NIVELES, nivelDe, ponNivel, deSerie, guarda } from '../opciones.js';
+import { NIVELES, nivelDe, ponNivel, deSerie, guarda, colorDe, ponColor } from '../opciones.js';
+import { MOTOS, PROXIMAS } from '../motos/catalogo.js';
 import { AJUSTES } from '../fisica/electronica.js';
 import { CAMARAS } from '../vista/camaras.js';
 import { mmss } from '../crono.js';
 import { Mandos } from './mandos.js';
 import { DECORACIONES, tono } from '../vista/decoraciones.js';
 const $ = (s) => document.querySelector(s), nodo = (t, c, h) => { const e = document.createElement(t); if (c) e.className = c; if (h !== undefined) e.textContent = h; return e; };
-const CATALOGO = [{ id: 'zx6r', marca: 'Kawasaki', modelo: 'Ninja ZX-6R' }, { marca: 'Honda', modelo: 'CBR600RR' }, { marca: 'Ducati', modelo: 'Panigale V4 S' }, { marca: 'BMW', modelo: 'S 1000 RR' }, { marca: 'BMW', modelo: 'M 1000 RR' }];
 const FICHAS = [['conduccion', 'Conducción'], ['electronica', 'Electrónica'], ['controles', 'Controles'], ['pantalla', 'Pantalla'], ['sonido', 'Sonido']];
 
 /** Grupo de botones donde sólo uno está elegido. lista: [valor, texto, segunda línea, desactivado]. Las flechas las lleva foco.js. */
@@ -17,9 +17,9 @@ function radios(caja, lista, da, pon) {
 
 export class Menu {
   constructor(J) {
-    this.J = J; const op = J.op, c = J.c, f = J.ficha; this.refresca = [];
-    radios($('#motos'), CATALOGO.map(q => [q.id ?? q.modelo, q.modelo, q.id ? q.marca : `${q.marca}, próximamente`, !q.id]), () => 'zx6r', () => { });
-    $('#ficha').textContent = `${f.cilindrada} cc, ${f.potenciaCV} CV y ${f.pesoKg} kg en orden de marcha. ${f.descripcion}`;
+    this.J = J; const op = J.op, c = J.c; this.refresca = [];
+    this.refresca.push(radios($('#motos'), [...Object.values(MOTOS).map(q => [q.id, q.modelo, q.marca]), ...PROXIMAS.map(q => [q.modelo, q.modelo, `${q.marca}, próximamente`, true])], () => op.moto, (id) => J.eligeMoto(id)));
+    this.refresca.push(() => { const f = MOTOS[op.moto]; $('#ficha').textContent = `${f.cilindrada} cc, ${f.potenciaCV} CV y ${f.pesoKg} kg en orden de marcha. ${f.descripcion}${f.datos ? ` Basada en el mod de ${f.datos.de} para ${f.datos.para}.` : ''}`; $('#v-titulo').textContent = `${f.marca} ${f.modelo}`; });
     const iz = c.curvas.filter(q => q.lado > 0).length; $('#f-circ').textContent = `${(c.L / 1000).toFixed(3).replace('.', ',')} km, ${c.curvas.length} curvas: ${c.curvas.length - iz} a la derecha y ${iz} a la izquierda. Desierto de Tabernas.`; $('#atribucion').textContent = c.datos.atribucion;
     { const { x, y, n } = c, x0 = Math.min(...x), x1 = Math.max(...x), y0 = Math.min(...y), y1 = Math.max(...y), e = Math.min(188 / (x1 - x0), 138 / (y1 - y0)), ox = (200 - (x1 - x0) * e) / 2, oy = (150 - (y1 - y0) * e) / 2; let d = ''; for (let i = 0; i < n; i += 6) d += `${i ? 'L' : 'M'}${(ox + (x[i] - x0) * e).toFixed(1)} ${(150 - oy - (y[i] - y0) * e).toFixed(1)}`; const p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); p.setAttribute('d', d + 'Z'); $('#trazado').append(p); }
     const cambia = () => { guarda(op); J.aplica(); this.pinta(); }, nivel = (caja) => this.refresca.push(radios(caja, Object.entries(NIVELES).map(([k, q]) => [k, q.nombre]), () => nivelDe(op), (k) => { ponNivel(op, k); cambia(); }));
@@ -27,7 +27,7 @@ export class Menu {
     this.refresca.push(radios($('#cams'), CAMARAS.slice(0, 3).map(q => [q.id, q.nombre]), () => op.camara, (k) => { op.camara = k; cambia(); }));
 
     // --- la moto de cerca, con sus colores
-    this.refresca.push(radios($('#v-colores'), DECORACIONES.map(q => [q.id, q.nombre]), () => op.colores, (k) => { op.colores = k; cambia(); })); [...$('#v-colores').children].forEach((b, i) => { const m = nodo('i'), c = DECORACIONES[i].c; m.style.background = `linear-gradient(105deg,${tono(c[0])} 52%,${tono(c[2])} 52% 58%,${tono(c[1])} 58% 80%,${tono(c[5])} 80%)`; b.prepend(m); });
+    this.refresca.push(radios($('#v-colores'), DECORACIONES.map(q => [q.id, q.nombre]), () => colorDe(op), (k) => { ponColor(op, k); cambia(); })); [...$('#v-colores').children].forEach((b, i) => { const m = nodo('i'), c = DECORACIONES[i].c; m.style.background = `linear-gradient(105deg,${tono(c[0])} 52%,${tono(c[2])} 52% 58%,${tono(c[1])} 58% 80%,${tono(c[5])} 80%)`; b.prepend(m); });
     $('#ver-moto').addEventListener('click', () => J.vitrina(true)); $('#v-fin').addEventListener('click', () => J.vitrina(false)); $('#v-piloto').addEventListener('click', () => { J.vit.piloto = !J.vit.piloto; $('#v-piloto').textContent = J.vit.piloto ? 'Sin piloto' : 'Con piloto'; });
 
     // --- ajustes, en pestañas
@@ -40,7 +40,7 @@ export class Menu {
     { const z = en('conduccion'); nivel(z.grupo('Nivel', 'Pone de golpe todas las ayudas y la electrónica.')[0]); z.eleg('Dirección', 'Guiada sigue la trazada; asistida mantiene la línea; libre pide la inclinación.', 'direccion', [['guiada', 'Guiada'], ['asistida', 'Asistida'], ['libre', 'Libre']]); z.eleg('Frenada automática', 'Frena si llegas pasado a la curva.', 'frenada', SN); z.eleg('Cambio', '', 'cambio', [['auto', 'Automático'], ['manual', 'Manual']]); z.eleg('Límite de inclinación', 'No deja tumbar más de lo que agarra la goma.', 'limite', SN); z.eleg('Línea de trazada', 'Verde, gas. Ámbar, suelta. Roja, frena.', 'linea', SN); }
     { const z = en('electronica'); for (const a of AJUSTES) { const L = []; for (let v = a.min; v <= a.max; v++) L.push([v, v ? String(v) : 'No']); const t = z.eleg(a.nombre, ' ', a.id, L); this.refresca.push(() => { t.textContent = a.dice[op[a.id]] + '.'; }); } this.refresca.push(() => { const e = J.entrada, d = e.modo === 'mando' ? 'b' : 'k', p = e.ficha(), n = (id) => e.con.nombre(id, d, p), t = ['elSig', 'elMenos', 'elMas'].map(n); $('#e-como').textContent = t.every(Boolean) ? `También se cambia en marcha: ${t[0]} elige el ajuste, y ${t[1]} y ${t[2]} lo bajan y lo suben. En pantalla táctil, con los botones que hay sobre los pedales.` : 'También se cambia en marcha, con las teclas o los botones que elijas en Controles.'; }); }
     { const z = en('pantalla'); z.eleg('Cámara', '', 'camara', CAMARAS.slice(0, 3).map(q => [q.id, q.corto ?? q.nombre])); z.eleg('Marcador', '', 'marcador', [['completo', 'Completo'], ['esencial', 'Esencial'], ['nada', 'Ninguno']]); z.eleg('Tamaño del marcador', '', 'escalaHud', [[.85, 'Pequeño'], [1, 'Normal'], [1.2, 'Grande']]); z.eleg('Neumáticos y suspensión', 'Temperatura por franjas, agarre usado y recorrido.', 'telemetria', SN); z.eleg('Fantasma', 'Tu mejor vuelta corre contigo.', 'fantasma', SN); z.eleg('Gráficos', 'En automático, la resolución se ajusta sola.', 'calidad', [['auto', 'Auto'], ['baja', 'Baja'], ['media', 'Media'], ['alta', 'Alta']]); }
-    { const z = en('sonido'); z.barra('Volumen', '', 'volumen', 0, 1, .05, (v) => `${Math.round(v * 100)} %`); const b = nodo('button'); b.type = 'button'; let seguro = false; const t = () => { const q = J.crono.mejor; b.disabled = !q; b.textContent = !q ? 'Aún no hay tiempo' : seguro ? '¿Seguro? Pulsa otra vez' : `Borrar ${mmss(q.t)}`; }; b.addEventListener('click', () => { if (seguro) J.crono.borra(); seguro = !seguro && !!J.crono.mejor; t(); }); b.addEventListener('blur', () => { seguro = false; t(); }); this.refresca.push(t); z.fila('Mejor vuelta', 'Se guarda en este navegador, con su fantasma.', b); }
+    { const z = en('sonido'); z.barra('Volumen', '', 'volumen', 0, 1, .05, (v) => `${Math.round(v * 100)} %`); const b = nodo('button'); b.type = 'button'; let seguro = false; const t = () => { const q = J.crono.mejor; b.disabled = !q; b.textContent = !q ? 'Aún no hay tiempo' : seguro ? '¿Seguro? Pulsa otra vez' : `Borrar ${mmss(q.t)}`; }; b.addEventListener('click', () => { if (seguro) J.crono.borra(); seguro = !seguro && !!J.crono.mejor; t(); }); b.addEventListener('blur', () => { seguro = false; t(); }); this.refresca.push(t); z.fila('Mejor vuelta', 'Cada moto tiene la suya. Se guarda en este navegador, con su fantasma.', b); }
     { const z = en('controles', 'b'); z.eleg('Respuesta del stick', 'Suave da más precisión con poca inclinación.', 'curva', [[1, 'Directa'], [1.3, 'Normal'], [1.9, 'Suave']]); z.barra('Zona muerta', '', 'zona', 0, .3, .01, (v) => `${Math.round(v * 100)} % del recorrido. Súbela si la moto se va sola.`); z.eleg('Vibración', '', 'vibra', SN); en('controles', 't').eleg('Pedales', 'El otro lado de la pantalla inclina.', 'pedales', [['der', 'A la derecha'], ['izq', 'A la izquierda']]); }
     this.mandos = new Mandos(J, $('#a-controles')); this.disp = radios($('#c-disp'), [['k', 'Teclado'], ['b', 'Mando'], ['t', 'Pantalla táctil']], () => this.mandos.d, (d) => this.mandos.elige(d)); this.pestana('conduccion');
 

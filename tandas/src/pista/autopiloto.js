@@ -36,7 +36,7 @@ export class Autopiloto {
     for (let i = 0; i < n; i++) { const dk = Math.abs(k[(i + 3) % n] - k[(i + n - 3) % n]) / (6 * c.L / n) + 1e-7; v[i] = Math.min(v[i], Math.cbrt(1.02 * niv * G / dk)); }
     const lat = (i, V) => Math.min(1, V * V * Math.abs(k[i]) / ayMax);
     for (let r = 0; r < 2; r++) for (let j = n - 1; j >= 0; j--) { const i = j, q = (i + 1) % n, l = lat(q, v[q]); const a = axFr * Math.max(0.10, (1 - l) ** 0.75) - G * c.dzs[i] * -1 * 1 + 0.5 * 1.16 * f.aero.CdAerguido * v[q] ** 2 / m; v[i] = Math.min(v[i], Math.sqrt(v[q] ** 2 + 2 * Math.max(1, a) * h[i])); }
-    for (let r = 0; r < 2; r++) for (let i = 0; i < n; i++) { const q = (i + 1) % n, V = Math.max(8, v[i]), l = lat(i, V); const P = f.potenciaCV * 735 * 0.86; const a = Math.min(0.80 * G, P / (m * V)) * Math.sqrt(Math.max(0.02, 1 - l ** 2)) - G * c.dzs[i] - 0.5 * 1.16 * f.aero.CdA * V * V / m; v[q] = Math.min(v[q], Math.sqrt(Math.max(9, v[i] ** 2 + 2 * a * h[i]))); }
+    for (let r = 0; r < 2; r++) for (let i = 0; i < n; i++) { const q = (i + 1) % n, V = Math.max(8, v[i]), l = lat(i, V); const P = f.potenciaCV * 735 * (f.rendimiento - 0.01); const a = Math.min(0.80 * G, P / (m * V)) * Math.sqrt(Math.max(0.02, 1 - l ** 2)) - G * c.dzs[i] - 0.5 * 1.16 * f.aero.CdA * V * V / m; v[q] = Math.min(v[q], Math.sqrt(Math.max(9, v[i] ** 2 + 2 * a * h[i]))); }
     let t = 0; for (let i = 0; i < n; i++) t += h[i] / v[i]; this.tiempoIdeal = t;
   }
 

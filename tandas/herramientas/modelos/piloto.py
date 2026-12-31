@@ -126,6 +126,15 @@ def pesos(P):
 
 
 # ------------------------------------------------------------------ piezas y decoración
+NUMEROS = ('63', '29')      # dorsales que puede llevar: el de cada moto
+
+def dorsal(M, alto, ancho, inclina, marco, mat, cos_min, prof):
+    """Aparta de la malla el trozo donde va el dorsal y lo devuelve pintado con cada número: (resto, {número: trozo})."""
+    G = {n: texto(n, alto, ancho=ancho, inclina=inclina) for n in NUMEROS}; z = shapely.box(*unary_union(list(G.values())).bounds).buffer(.006); M = estampa(M, z, marco, None, None, cos_min, prof)
+    o, u, v = [np.asarray(q, float) for q in marco]; u, v = norm(u), norm(v); w = np.cross(u, v); X = M.P.mean(1) - o; g = norm(np.cross(M.P[:, 1] - M.P[:, 0], M.P[:, 2] - M.P[:, 0])); k = shapely.contains_xy(z, X @ u, X @ v) & (g @ w > cos_min) & (X @ w > prof[0] - .01) & (X @ w < prof[1] + .01)
+    return M.filtra(~k), {n: estampa(M.filtra(k), G[n], marco, BLANCO, mat, cos_min, prof) for n in G}
+
+
 def viste():
     M = malla_sdf(mono, V(.14, -.47, .50), V(1.06, .47, 1.36), .0092, 26000, NEGRO, CUERO); y = lambda P: np.abs(P[:, 1]); q = lambda P: np.stack([P[:, 0], y(P), P[:, 2]], 1)
     def eje(P, a, b): d = norm(b - a); s = (q(P) - a) @ d; return s / np.linalg.norm(b - a), q(P) - a - s[:, None] * d
@@ -154,8 +163,8 @@ def viste():
     h = norm(CODO - (HOMBRO + MUNECA) / 2); X += orienta_(esfera_ov(CODO + h * .036, h, .030, .045, GRIS, PLASTICO_BRILLO), CODO); ho = norm(V(0, .62, .78)); X += orienta_(esfera_ov(HOMBRO + ho * .052 + V(-.004, 0, 0), ho, .024, .050, '#1b1d20', PLASTICO_BRILLO), HOMBRO)
     M += X.doble()
     # rótulos en la espalda y la joroba
-    xv = V(0, -1, 0); up = norm(CUELLO - TORAX); M = estampa(M, texto('TANDAS', .046, ancho=1.12, inclina=8), (ESP(.13), xv, up), BLANCO, CUERO, .25, (.03, .4)); M = estampa(M, texto('63', .074, ancho=1.0, inclina=8), (LUMBAR + V(-.045, 0, 0), xv, norm(TORAX - LUMBAR + V(-.05, 0, 0))), BLANCO, CUERO, .25, (.02, .4))
-    return M
+    xv = V(0, -1, 0); up = norm(CUELLO - TORAX); M = estampa(M, texto('TANDAS', .046, ancho=1.12, inclina=8), (ESP(.13), xv, up), BLANCO, CUERO, .25, (.03, .4))
+    return dorsal(M, .074, 1.0, 8, (LUMBAR + V(-.045, 0, 0), xv, norm(TORAX - LUMBAR + V(-.05, 0, 0))), CUERO, .25, (.02, .4))
 
 
 def orienta_(m, c):
@@ -192,16 +201,17 @@ def casco():
     M = corta(M, lambda P: P[:, 2] - .068 + .42 * (P[:, 0] + .02) - .10 * np.cos(P[:, 1] * 16) + .06, VERDE); M = corta(M, lambda P: np.minimum(.030 - y(P) + .10 * (P[:, 0]), P[:, 2] - .02), NEGRO); M = corta(M, lambda P: np.minimum(.016 - np.abs(P[:, 2] + .040 + .32 * P[:, 0]), .05 - P[:, 0]), NEGRO); M = corta(M, lambda P: np.minimum(-.086 - P[:, 2] + .15 * P[:, 0], 1), NEGRO, PLASTICO_BRILLO)
     M = corta(M, lambda P: visor_f(P) + .0045, '#0b0c0d', GOMA); vis = lambda P: visor_f(P) - .000
     H = M.copia(); H = corta(H, vis, '#ff00ff'); k = np.abs(H.C[:, 0] - hexa('#ff00ff')).max(1) < 1e-6; Vz, H = H.filtra(k), H.filtra(~k); Vz.P = Vz.P + Vz.N * .0016; Vz.pinta('#39414f', (.07, .85, 1.0, LISO))
+    D = {n: Malla() for n in NUMEROS}
     for s in (1, -1):
-        H = estampa(H, texto('63', .040, ancho=1.1, inclina=10), (V(-.060, 0, -.018), (-s, 0, 0), (0, 0, 1)), NEGRO if False else BLANCO, PINTURA, .2, (.02, .3)); c = V(-.012, s * .1215, .004); H += orienta_(cilindro(c - [0, s * .006, 0], c + [0, s * .0045, 0], .021, '#141517', PLASTICO_BRILLO, 28, bisel=.003), c)
+        H, d = dorsal(H, .040, 1.1, 10, (V(-.060, 0, -.018), (-s, 0, 0), (0, 0, 1)), PINTURA, .2, (.02, .3)); D = {n: D[n] + d[n] for n in D}; c = V(-.012, s * .1215, .004); H += orienta_(cilindro(c - [0, s * .006, 0], c + [0, s * .0045, 0], .021, '#141517', PLASTICO_BRILLO, 28, bisel=.003), c)
     # entradas de aire
     for s in (1, -1): H = corta(H, lambda P, s=s: 1 - np.hypot((P[:, 1] - s * .034) / .011, (P[:, 2] - .098 - .0 * P[:, 0]) / .006) if False else np.minimum(1 - np.hypot((P[:, 1] - s * .036) / .012, (P[:, 2] - .092) / .0065), P[:, 0] - .02), '#050506', PLASTICO)
     H = corta(H, lambda P: np.minimum(1 - np.hypot(P[:, 1] / .026, (P[:, 2] + .076) / .0075), P[:, 0] - .05), '#050506', PLASTICO)
-    return H, Vz
+    return H, Vz, D
 
 
 if __name__ == '__main__':
-    sal = sys.argv[1]; m = viste(); print('mono', len(m), f'{time.time() - t0:.1f} s'); b = botas(); g = guantes(); print('botas', len(b), 'guantes', len(g), f'{time.time() - t0:.1f} s'); T = m + b + g; C, Vz = casco(); print('casco', len(C), len(Vz), f'{time.time() - t0:.1f} s')
-    ex = pesos(T.P.reshape(-1, 3)); ao = oclusion(T, [T, C.mueve(*CABEZA)], alcance=.16); aoc = oclusion(C, [C], alcance=.05)
+    sal = sys.argv[1]; m, dm = viste(); print('mono', len(m), f'{time.time() - t0:.1f} s'); b = botas(); g = guantes(); print('botas', len(b), 'guantes', len(g), f'{time.time() - t0:.1f} s'); T = m + b + g; C, Vz, dc = casco(); print('casco', len(C), len(Vz), f'{time.time() - t0:.1f} s')
+    n0 = NUMEROS[0]; TT, CC = T + dm[n0], C + dc[n0]; luz = lambda q: oclusion(q, [TT, CC.mueve(*CABEZA)], alcance=.16); luzc = lambda q: oclusion(q, [CC], alcance=.05); piel = lambda nombre, q: dict(nombre=nombre, malla=q, ao=luz(q), extra=pesos(q.P.reshape(-1, 3)), grupo='piel')
     lados = lambda p: [p.tolist(), (p * [1, -1, 1]).tolist()]; meta = dict(huesos=HUESOS, pelvis=PELVIS.tolist(), lumbar=LUMBAR.tolist(), torax=TORAX.tolist(), cuello=CUELLO.tolist(), cabeza=CABEZA.tolist(), cadera=lados(CADERA), rodilla=lados(RODILLA), tobillo=lados(TOBILLO), planta=lados(PLANTA), hombro=lados(HOMBRO), codo=lados(CODO), muneca=lados(MUNECA), largos=[L_BRAZO, L_ANTE, L_MUSLO, L_PIERNA])
-    print(empaqueta(sal, [dict(nombre='piloto', malla=T, ao=ao, extra=ex, grupo='piel'), dict(nombre='casco', malla=C, ao=aoc), dict(nombre='visera', malla=Vz)], meta), f'{time.time() - t0:.1f} s')
+    print(empaqueta(sal, [piel('piloto', T), *(piel('dorsal' + n, dm[n]) for n in NUMEROS), dict(nombre='casco', malla=C, ao=luzc(C)), *(dict(nombre='casco' + n, malla=dc[n], ao=luzc(dc[n])) for n in NUMEROS), dict(nombre='visera', malla=Vz)], meta), f'{time.time() - t0:.1f} s')

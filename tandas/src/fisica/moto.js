@@ -108,7 +108,7 @@ export class Moto {
     this.we = Math.max(f.motor.ralenti * Math.PI / 30, this.u[10] * this.relacion(marcha));
     this.dwe = 0; this.marcha = marcha; this.acoplado = v > 3; this.embrague = v > 3 ? 1 : 0; this.salida = v <= 3; this.Tcl = 0; this._Tprev = 0;
     this.tCambio = 0; this.corteCambio = 0; this.corteTC = 0; this.corteCab = 0;
-    this.Tdir = 0; this.Qdir = 0; this.apoyo = 0; this.Feq = 0; this.pideF = 0; this.TfPrev = 0; this.FzMed = this.FzDir = this.Nest[0]; this._cg = [this.cdg[0] - this.ref[0], 0, this.cdg[1] - this.ref[1]]; this.caida = false; this.tCaida = 0;
+    this.Tdir = 0; this.Qdir = 0; this.apoyo = 0; this.Feq = 0; this.pideF = 0; this.TfPrev = 0; this.FzMed = this.FzDir = this.FzPil = this.Nest[0]; this._cg = [this.cdg[0] - this.ref[0], 0, this.cdg[1] - this.ref[1]]; this.caida = false; this.tCaida = 0;
     this.lean = 0; this.leanRate = 0; this.refLean = 0; this.refRate = 0; this.refAcc = 0; this.topeLean = 0.95; this.intL = 0;
     this.cuerpo = [0, 0, 0]; this.acople = 0; this.CdA = f.aero.CdA;
     this.gasEf = 0; this.parMotor = 0; this.frenoDelEf = 0; this.frenoTrasEf = 0;
@@ -246,7 +246,11 @@ export class Moto {
     // ---------- Suspensiones ----------
     const SD = f.susp.del, ST = f.susp.tras;
     const fric = (v, F) => F * Math.tanh(v / 0.012);
-    const amort = (v, s) => (v > 0 ? s.comp : s.reb) * v / Math.sqrt(1 + v * v * 0.35);
+    // hidráulico de una sola pendiente, o de dos: [a baja, a alta velocidad] con el cambio en s.umbral
+    const amort = (v, s) => {
+      const c = v > 0 ? s.comp : s.reb; if (!c.length) return c * v / Math.sqrt(1 + v * v * 0.35);
+      const a = Math.abs(v), u = s.umbral; return Math.sign(v) * (a < u ? c[0] * a : c[0] * u + c[1] * (a - u));
+    };
     let Ff = this.F0f + SD.k * this.zf + SD.k3 * this.zf ** 3 + amort(dzf, SD) + fric(dzf, SD.fric);
     if (this.zf < 0.004) Ff += 160e3 * (this.zf - 0.004) + 900 * Math.min(0, dzf);
     if (this.zf > SD.recorrido - 0.012) { const g = this.zf - SD.recorrido + 0.012; Ff += 9e6 * g * g + 1200 * Math.max(0, dzf); }
@@ -721,7 +725,10 @@ export class Moto {
     const cosl = Math.max(0.3, Math.cos(this.lean));
     let corr = 0, auth = 0;
     if (de.Fz > 40) {
-      const n = de.neu, p = n.p, muF = n.mu * de.Fz;
+      // Carga con la que cuenta el piloto: sigue los cambios de peso, pero no el rebote de la rueda (unos 11 Hz),
+      // que con mucha inclinación volvería a la horquilla a través del manillar y la pondría a patear
+      const eFz = de.Fz - this.FzPil; this.FzPil += eFz * Math.min(1, dt / 0.10 * (1 + (eFz / (0.35 * this.FzPil + 80)) ** 2));
+      const n = de.neu, p = n.p, muF = n.mu * this.FzPil;
       const x = clamp(n.Fx / muF, -0.98, 0.98), lim = (this.ayudas.limite ? 0.93 : 1.0) * Math.sqrt(Math.max(0.03, 1 - x * x));
       const y = clamp(pide / muF, -lim, lim);
       const m = Math.max(1e-6, Math.hypot(x, y));

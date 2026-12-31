@@ -58,4 +58,3 @@ for i, c in enumerate(celdas):
     rel = np.where(am > .02, pm / np.maximum(am, .02), p[..., :3]); q = np.concatenate([np.where(al > .5, p[..., :3], rel), p[..., 3:]], -1)
     q[:, :2, 3] = 0; q[:, -2:, 3] = 0; q[:2, :, 3] = 0; A.paste(Image.fromarray(np.clip(q, 0, 255).astype(np.uint8)), ((i % 3) * N, (i // 3) * N))
 A.save(S / 'plantas.webp', quality=82, method=6, exact=True); print('plantas.webp', (S / 'plantas.webp').stat().st_size // 1024, 'KB')
-F = Image.new('RGBA', A.size, (190, 200, 210, 255)); F.alpha_composite(A); F.convert('RGB').resize((1152, 768)).save('/tmp/claude-0/s/656897898634/scratchpad/work/plantas.png')

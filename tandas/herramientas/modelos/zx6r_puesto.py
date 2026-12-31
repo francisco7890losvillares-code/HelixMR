@@ -12,11 +12,11 @@ def triedro(s):
     u = norm(PUNO(s, .345) - PUNO(s, .125)); f = norm(np.cross(u, (0, 0, 1)) * s); f = f if f[0] > 0 else -f; w = np.cross(f, u); return np.stack([f, u, w if w[2] > 0 else -w], 1)
 
 
-def direccion():
-    """Todo lo que gira con el manillar menos puños y manetas."""
+def direccion(tubo_h='#2e3135', ds=0, llave=True):
+    """Todo lo que gira con el manillar menos puños y manetas. ds = cuánto suben o bajan los semimanillares por la botella."""
     M = Malla(); C, S = '#1d1f22', (.40, .75, 0, FUNDICION)
     for s in (1, -1):
-        M += cilindro(barra(.243, s * YB), barra(.262, s * YB), .0290, '#0f1011', GOMA, 32, bisel=.003) + cilindro(barra(.262, s * YB), barra(.655, s * YB), .0268, '#2e3135', (.34, .85, 0, LISO), 40, bisel=.001) + cilindro(barra(.270, s * YB), barra(.284, s * YB), .0282, GRAFITO, ANODIZADO, 32, bisel=.002)
+        M += cilindro(barra(.243, s * YB), barra(.262, s * YB), .0290, '#0f1011', GOMA, 32, bisel=.003) + cilindro(barra(.262, s * YB), barra(.655, s * YB), .0268, tubo_h, (.34, .85, 0, LISO), 40, bisel=.001) + cilindro(barra(.270, s * YB), barra(.284, s * YB), .0282, GRAFITO, ANODIZADO, 32, bisel=.002)
         M += cilindro(barra(.655, s * YB), barra(.667, s * YB), .0262, '#17181a', ANODIZADO, 36, bisel=.002) + cilindro(barra(.667, s * YB), barra(.6735, s * YB), .0175, '#2659b8' if s > 0 else ORO, ANODIZADO, 6, bisel=.0012) + cilindro(barra(.6735, s * YB), barra(.6790, s * YB), .0072, '#c9ccd0', INOX, 18, bisel=.0008) + caja(barra(.6791, s * YB), (.0100, .0016, .0004), '#101112', PLASTICO_LISO, 0, np.stack([FRENTE, LADO, EJE], 1))
         for k in range(3): M += cilindro(barra(.642 + k * .004, s * YB), barra(.6426 + k * .004, s * YB), .02695, '#c8ccd0', LISO and PINTURA or PINTURA, 40)
     # tija superior con rebajes mecanizados
@@ -27,17 +27,18 @@ def direccion():
     M += chapa(T, .430, .464, '#1b1c1e', FUNDIDO, .004, marco=mar)
     M += cilindro(barra(.634, 0, -.027), barra(.6445, 0, -.027), .0200, '#a4a8ac', INOX, 6, bisel=.002) + cilindro(barra(.6445, 0, -.027), barra(.6530, 0, -.027), .0140, '#5b5f63', INOX, 28, bisel=.002, hueco=.0095)
     # contacto y llave
-    k = barra(.60, 0, .036); M += cilindro(k, k + EJE * .050, .0220, '#101112', PLASTICO, 32, bisel=.003) + cilindro(k + EJE * .050, k + EJE * .0515, .0140, '#a9adb1', INOX, 28) + caja(k + EJE * .064, (.0026, .0100, .026), '#c2c6c9', ACERO, .0006, np.stack([FRENTE, LADO, EJE], 1)) + caja(k + EJE * .086, (.0070, .0230, .026), '#141517', PLASTICO, .0024, np.stack([FRENTE, LADO, EJE], 1), .004)
-    M += tubo(curva([k + EJE * .096, k + EJE * .098 - FRENTE * .010 + LADO * .006, k + EJE * .076 - FRENTE * .022 + LADO * .012, k + EJE * .052 - FRENTE * .026 + LADO * .013], 12), .0014, '#9a9ea2', ACERO, n=6)
-    M += chapa(redondea(box(-.006, -.017, .006, .017), .003), -.0012, .0012, ACENTO, TELA, 0, marco=(k + EJE * .038 - FRENTE * .026 + LADO * .013, LADO, EJE))
+    if llave:
+        k = barra(.60, 0, .036); M += cilindro(k, k + EJE * .050, .0220, '#101112', PLASTICO, 32, bisel=.003) + cilindro(k + EJE * .050, k + EJE * .0515, .0140, '#a9adb1', INOX, 28) + caja(k + EJE * .064, (.0026, .0100, .026), '#c2c6c9', ACERO, .0006, np.stack([FRENTE, LADO, EJE], 1)) + caja(k + EJE * .086, (.0070, .0230, .026), '#141517', PLASTICO, .0024, np.stack([FRENTE, LADO, EJE], 1), .004)
+        M += tubo(curva([k + EJE * .096, k + EJE * .098 - FRENTE * .010 + LADO * .006, k + EJE * .076 - FRENTE * .022 + LADO * .012, k + EJE * .052 - FRENTE * .026 + LADO * .013], 12), .0014, '#9a9ea2', ACERO, n=6)
+        M += chapa(redondea(box(-.006, -.017, .006, .017), .003), -.0012, .0012, ACENTO, TELA, 0, marco=(k + EJE * .038 - FRENTE * .026 + LADO * .013, LADO, EJE))
     # amortiguador de dirección, por delante de la tija
     a, b = barra(.600, .075, .066), barra(.600, -.082, .066); u = norm(b - a); M += cilindro(a, a + u * .092, .0115, ORO, ANODIZADO, 28, bisel=.0015) + cilindro(a + u * .092, b, .0045, '#c9ccd0', CROMO, 14) + cilindro(a - u * .010, a, .0085, '#17181a', ANODIZADO, 20, bisel=.001) + cilindro(a + u * .090, a + u * .097, .0122, '#17181a', ANODIZADO, 24, bisel=.001)
     for p in (a + u * .010, b): M += chapa(redondea(Polygon([(-.012, -.010), (.012, -.010), (.012, .040), (-.012, .040)]), .005), -.004, .004, '#1d1f22', ANODIZADO, .001, marco=(p - EJE * .012 - FRENTE * .030, LADO, FRENTE)) + tornillo(p + EJE * .012, EJE, .0055, .005)
     for s in (1, -1):
         for d in (.621, .612): M += tornillo(barra(d, s * YB, -.0365), -FRENTE, .0048, .005)
         # semimanillar: abrazadera, barra y tornillos
-        M += cilindro(barra(.566, s * YB), barra(.603, s * YB), .0375, C, S, 36, bisel=.004, hueco=.0268); p0, p1 = PUNO(s, .118), PUNO(s, .388); u = norm(p1 - p0); M += cilindro(p0, p1, .0111, '#1f2123', ANODIZADO, 20) + viga([barra(.585, s * YB, -.018), PUNO(s, .128), PUNO(s, .150)], (.036, .034, .028), (.034, .030, .026), C, S, n=10)
-        for d in (.577, .592): M += tornillo(barra(d, s * (YB + .024), -.030), norm(np.array([-.3, s * .5, 0]) - FRENTE * .8), .0048, .005)
+        M += cilindro(barra(.566 + ds, s * YB), barra(.603 + ds, s * YB), .0375, C, S, 36, bisel=.004, hueco=.0268); p0, p1 = PUNO(s, .118), PUNO(s, .388); u = norm(p1 - p0); M += cilindro(p0, p1, .0111, '#1f2123', ANODIZADO, 20) + viga([barra(.585 + ds, s * YB, -.018), PUNO(s, .128), PUNO(s, .150)], (.036, .034, .028), (.034, .030, .026), C, S, n=10)
+        for d in (.577 + ds, .592 + ds): M += tornillo(barra(d, s * (YB + .024), -.030), norm(np.array([-.3, s * .5, 0]) - FRENTE * .8), .0048, .005)
         # contrapeso
         M += cilindro(p1 - u * .001, p1 + u * .004, .0170, '#17181a', ANODIZADO, 28, bisel=.001) + cilindro(p1 + u * .004, p1 + u * .034, .0158, ACENTO, ANODIZADO, 28, r2=.0140, bisel=.003) + cilindro(p1 + u * .034, p1 + u * .0345, .0058, '#0c0c0d', PLASTICO_LISO, 6)
         M += pina(s) + bomba(s)
@@ -96,7 +97,8 @@ def maneta(s):
 N_P = norm((-.76, 0, .65)); ARR_P = norm(np.array([0, 0, 1.0]) - N_P * N_P[2]); C_P = np.array([1.232, 0, .966])
 
 
-def cuadro():
+def caja_cuadro():
+    """Pantalla con su carcasa, soportes y mazo de cables."""
     mar = (C_P, (0, -1, 0), ARR_P); T = redondea(Polygon([(-.080, -.040), (-.074, .038), (-.050, .050), (.050, .050), (.074, .038), (.080, -.040), (.052, -.052), (-.052, -.052)]), .008); v = redondea(box(-.0585, -.034, .0585, .038), .003)
     M = chapa(T.buffer(-.006), .030, .008, '#111214', PLASTICO, .004, marco=mar) + chapa(T, .009, .001, '#17191b', PLASTICO, .003, marco=mar) + chapa(T.buffer(-.0045).difference(v), .001, -.0022, '#0d0e0f', PLASTICO_BRILLO, .0008, marco=mar)
     if (M.N.mean(1) @ N_P)[np.argmax(M.P.mean(1) @ N_P)] < 0: raise SystemExit('cuadro del revés')
@@ -105,7 +107,11 @@ def cuadro():
         M += tubo(curva([(1.250, s * .058, .925), (1.300, s * .074, .900), (1.340, s * .078, .872), (1.300, s * .062, .840), (1.170, s * .038, .835)], 18), .0062, '#17181a', FUNDIDO, n=10)
     M += tornillo(C_P + N_P * .0024 + ARR_P * .0445, N_P, .0022, .0008, '#3b3e42', PLASTICO_LISO)
     # cables del cuadro y mazo de la instalación
-    M += tubo(curva([C_P - N_P * .028 - ARR_P * .02, C_P - N_P * .050 - ARR_P * .06, (1.225, .030, .860), (1.170, .050, .810)], 16), .0058, '#0e0f10', TELA, n=9)
+    M += tubo(curva([C_P - N_P * .028 - ARR_P * .02, C_P - N_P * .050 - ARR_P * .06, (1.225, .030, .860), (1.170, .050, .810)], 16), .0058, '#0e0f10', TELA, n=9); return M
+
+
+def cuadro():
+    M = caja_cuadro()
     # repisa bajo la cúpula y paños laterales
     R = jaula([[(1.4060, 0, .9150), (1.3990, .039, .9135), (1.3815, .078, .9120), (1.309, .1045, .9325), (1.231, .1255, .9565), (1.1600, .1415, .9880)], [(1.386, 0, .9010), (1.379, .033, .9000), (1.360, .064, .8990), (1.297, .088, .9150), (1.226, .108, .9330), (1.1655, .1240, .9560)],
                [(1.352, 0, .8915), (1.346, .026, .8905), (1.331, .048, .8895), (1.285, .070, .8960), (1.226, .090, .9050), (1.1750, .1060, .9170)], [(1.300, 0, .8880), (1.297, .020, .8870), (1.288, .037, .8860), (1.258, .054, .8860), (1.218, .072, .8880), (1.1820, .0880, .8900)]], 44, 14, quiebros=(1,), r=.003)

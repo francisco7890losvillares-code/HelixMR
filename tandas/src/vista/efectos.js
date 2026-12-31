@@ -53,6 +53,8 @@ export class Linea {
 #include <colorspace_fragment>
 }` }); this.o = new THREE.Mesh(g, this.m); this.o.frustumCulled = false; this.o.renderOrder = 3; escena.add(this.o);
   }
+  /** Otra moto: la misma línea con sus velocidades. */
+  velocidades(guia) { const a = this.o.geometry.attributes.aD, n = guia.v.length; for (let i = 0; i < a.count; i++) a.setY(i, guia.v[(i >> 1) % n]); a.needsUpdate = true; }
   actualiza(s, v, ver) { this.o.visible = ver; this.m.uniforms.uS.value = s; this.m.uniforms.uV.value = v; }
 }
 

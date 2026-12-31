@@ -5,6 +5,8 @@
  */
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x), suave = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const REG = [1400, 2500, 4000, 5900, 8100, 10500, 13000, 15400];
+/** Voz del escape: retraso de las dos reflexiones (s), resonancias [Hz, Q, dB con gas, dB en retención], saturación, techo de agudos (Hz) y volumen. */
+export const VOZ = { ecos: [.00205, .0047], picos: [[310, 1.1, 4, 5], [1250, 1.0, 7, 3], [2900, 1.3, 6, 1]], dureza: [1.15, .7], techo: [7200, 3600], vol: 1 };
 
 /** Filtro bicuadrático aplicado en círculo (dos pasadas) para que el bucle no tenga costura. */
 function filtra(x, sr, tipo, f, q, gdB = 0) {
@@ -15,22 +17,22 @@ function filtra(x, sr, tipo, f, q, gdB = 0) {
 const azar = (s) => () => (s = (s * 48271) % 2147483647) / 2147483647;
 
 /** Un bucle de motor: devuelve { datos, rpm }. */
-export function bucleMotor(sr, rpm, gas, semilla) {
+export function bucleMotor(sr, rpm, gas, semilla, voz = VOZ) {
   const rnd = azar(semilla), cic = Math.max(8, Math.round(.95 * rpm / 120)), L = Math.round(cic * 120 / rpm * sr), per = L / cic, x = new Float32Array(L), amp = [.00, -.16, .11, -.07], des = [0, .006, -.004, .002];
   const sube = Math.max(1.2, .013 * per), baja = .062 * per + .00022 * sr, N = Math.min(L, Math.ceil(baja * 7)), env = new Float32Array(L);
   for (let c = 0; c < cic; c++) for (let k = 0; k < 4; k++) { const t0 = Math.floor((c + k / 4 + des[k] + (rnd() - .5) * (gas ? .004 : .010)) * per + L), a = (1 + amp[k]) * (1 + (rnd() - .5) * (gas ? .17 : .62)) * (gas ? 1 : .5); for (let i = 0; i < N; i++) { const v = a * (1 - Math.exp(-i / sube)) * Math.exp(-i / baja), j = (t0 + i) % L; x[j] += v; env[j] += v; } }
   let m = 0; for (let i = 0; i < L; i++) m += x[i]; m /= L; for (let i = 0; i < L; i++) x[i] -= m;
   // reflexiones en colectores y silencioso
-  const d1 = Math.round(.00205 * sr), d2 = Math.round(.0047 * sr); let y = new Float32Array(L); for (let p = 0; p < 3; p++) for (let i = 0; i < L; i++) y[i] = x[i] - .46 * y[(i - d1 + L) % L] + .24 * y[(i - d2 + L) % L];
+  const [d1, d2] = voz.ecos.map(q => Math.round(q * sr)), g = gas ? 0 : 1; let y = new Float32Array(L); for (let p = 0; p < 3; p++) for (let i = 0; i < L; i++) y[i] = x[i] - .46 * y[(i - d1 + L) % L] + .24 * y[(i - d2 + L) % L];
   // admisión: aire que ruge a golpes
   let r = new Float32Array(L); for (let i = 0; i < L; i++) r[i] = rnd() * 2 - 1; r = filtra(filtra(r, sr, 'banda', 1500, .7), sr, 'pb', 5200, .7); let me = 0; for (let i = 0; i < L; i++) me = Math.max(me, env[i]); for (let i = 0; i < L; i++) y[i] += r[i] * (.25 + env[i] / me) * (gas ? .55 : .20);
-  y = filtra(y, sr, 'pa', 70, .7); y = filtra(y, sr, 'pico', 310, 1.1, gas ? 4 : 5); y = filtra(y, sr, 'pico', 1250, 1.0, gas ? 7 : 3); y = filtra(y, sr, 'pico', 2900, 1.3, gas ? 6 : 1);
-  let e = 0; for (let i = 0; i < L; i++) e += y[i] * y[i]; e = Math.sqrt(e / L); const dr = (gas ? 1.15 : .7) / e; for (let i = 0; i < L; i++) y[i] = Math.tanh(y[i] * dr); y = filtra(y, sr, 'pb', gas ? 7200 : 3600, .6);
+  y = filtra(y, sr, 'pa', 70, .7); for (const [f, q, ...dB] of voz.picos) y = filtra(y, sr, 'pico', f, q, dB[g]);
+  let e = 0; for (let i = 0; i < L; i++) e += y[i] * y[i]; e = Math.sqrt(e / L); const dr = voz.dureza[g] / e; for (let i = 0; i < L; i++) y[i] = Math.tanh(y[i] * dr); y = filtra(y, sr, 'pb', voz.techo[g], .6);
   e = 0; for (let i = 0; i < L; i++) e += y[i] * y[i]; e = .17 / Math.sqrt(e / L); for (let i = 0; i < L; i++) y[i] *= e; return { datos: y, rpm: 120 * sr * cic / L };
 }
 
 export class Sonido {
-  constructor() { this.ctx = null; this.vol = .8; this.mudo = false; this.listo = false; this.t = 0; this.rg = 0; }
+  constructor() { this.voz = VOZ; this.tanda = 0; this.ctx = null; this.vol = .8; this.mudo = false; this.listo = false; this.t = 0; this.rg = 0; }
 
   /** Hay que llamarlo desde una pulsación del usuario. */
   arranca() {
@@ -48,10 +50,13 @@ export class Sonido {
     } catch (e) { console.warn('sin sonido', e); this.ctx = null; }
   }
 
+  /** Cada moto, su escape. Si ya sonaba otra, se rehacen los bucles. */
+  moto(f) { const v = f.voz ?? VOZ; if (v === this.voz) return; this.voz = v; if (!this.ctx) return; for (const b of this.bucles) { b.s.stop(); b.g.disconnect(); } this.bucles = []; this.tanda++; this._prepara(0); }
+
   /** Calcula los bucles de uno en uno para no parar la imagen. */
   _prepara(i) {
-    const x = this.ctx; if (i >= REG.length * 2) { this.listo = true; return; } const k = i >> 1, gas = !(i & 1), { datos, rpm } = bucleMotor(x.sampleRate, REG[k], gas, 17 + i * 31), b = x.createBuffer(1, datos.length, x.sampleRate); b.copyToChannel(datos, 0);
-    const s = x.createBufferSource(), g = this.G(0, this.motor); s.buffer = b; s.loop = true; s.connect(g); s.start(0, (i * .137) % (datos.length / x.sampleRate)); this.bucles[i] = { s, g, rpm }; setTimeout(() => this._prepara(i + 1), 8);
+    const x = this.ctx, tanda = this.tanda; if (i >= REG.length * 2) { this.listo = true; return; } const k = i >> 1, gas = !(i & 1), { datos, rpm } = bucleMotor(x.sampleRate, REG[k], gas, 17 + i * 31, this.voz), b = x.createBuffer(1, datos.length, x.sampleRate); b.copyToChannel(datos, 0);
+    const s = x.createBufferSource(), g = this.G(0, this.motor); s.buffer = b; s.loop = true; s.connect(g); s.start(0, (i * .137) % (datos.length / x.sampleRate)); this.bucles[i] = { s, g, rpm }; setTimeout(() => { if (tanda === this.tanda) this._prepara(i + 1); }, 8);
   }
 
   _pon(p, v, t = .03) { p.setTargetAtTime(v, this.ctx.currentTime, t); }
@@ -62,7 +67,7 @@ export class Sonido {
     const rpm = clamp(m.rpm, 1100, 16300), casco = cam === 'casco', tv = cam === 'tv', dop = tv ? clamp(343 / (343 + vr), .75, 1.35) : 1, lej = tv ? 1 / (1 + d / 26) * 1.5 : 1; const obj = m.caida ? .1 : clamp(m.gasEf * 1.25 - (m.limitador ? .6 : 0), 0, 1); this.rg += (obj - this.rg) * (1 - Math.exp(-dt * 16));
     let k = 0; while (k < REG.length - 2 && rpm > REG[k + 1]) k++; const f = clamp((rpm - REG[k]) / (REG[k + 1] - REG[k]), 0, 1), gG = Math.sin(this.rg * Math.PI / 2), gR = Math.cos(this.rg * Math.PI / 2) * .85;
     for (let i = 0; i < REG.length * 2; i++) { const b = this.bucles[i]; if (!b) continue; const q = i >> 1, w = q === k ? Math.cos(f * Math.PI / 2) : q === k + 1 ? Math.sin(f * Math.PI / 2) : 0; this._pon(b.g.gain, w * (i & 1 ? gR : gG), .018); if (w > 0) this._pon(b.s.playbackRate, rpm / b.rpm * dop, .012); }
-    this._pon(this.motor.gain, (.30 + .62 * Math.pow(rpm / 15000, 1.3)) * (.62 + .38 * this.rg) * lej * (casco ? .72 : 1), .03); this._pon(this.filMotor.frequency, casco ? 2100 : tv ? 1500 + 9000 / (1 + d / 60) : cam === 'manillar' ? 9000 : 13000, .08);
+    this._pon(this.motor.gain, (.30 + .62 * Math.pow(rpm / 15000, 1.3)) * (.62 + .38 * this.rg) * lej * (casco ? .72 : 1) * this.voz.vol, .03); this._pon(this.filMotor.frequency, casco ? 2100 : tv ? 1500 + 9000 / (1 + d / 60) : cam === 'manillar' ? 9000 : 13000, .08);
     const v = Math.abs(m.vel), vv = v / 70; this._pon(this.viento.gain, clamp(vv * vv * (casco ? 1.15 : cam === 'manillar' ? .8 : tv ? .02 : .38) * (1 - .35 * m.acople), 0, 1.3), .06); this._pon(this.fViento.frequency, 190 + v * 8.5, .08); this._pon(this.silbo.gain, clamp((vv - .35) * vv * (casco ? .20 : .07) * (tv ? 0 : 1), 0, .3), .06); this._pon(this.fSilbo.frequency, 1000 + v * 13, .08);
     let des = 0, tie = 0, pia = 0; for (const r of [m.del, m.tras]) { if (r.Fz < 60) continue; const s = r.suelo.tipo; if (s >= 2 && s !== 4) tie += clamp(v / 26, 0, 1) * .5; else { des = Math.max(des, suave(.98, 2.2, r.neu.rho) * clamp(v / 9, 0, 1) * clamp(r.Fz / 1400, .2, 1.2)); if (s === 1) pia = 1; } }
     this._pon(this.chirrido.gain, des * .42 * lej, .03); this._pon(this.tierra.gain, tie * .75 * lej, .05); this._pon(this.piano.gain, pia * clamp(v / 22, 0, 1) * .85 * lej, .015); this._pon(this.sPiano.playbackRate, clamp(v / .62 * .1, .2, 9), .02);

@@ -449,15 +449,27 @@ def _ao_trozo(rg):
     return A
 
 
+def _sin_fugas(P, N, A, T, arbol, sesgo, pocas):
+    """La oscuridad de una esquina escondida tras otra pieza no debe manchar el trozo de cara que queda a la vista: si algo se cruza
+    entre ella y una vecina más clara, toma la luz de la vecina. A = luz y rayos que salen, por vértice · T = caras."""
+    e = np.concatenate([T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]]); e = np.unique(np.sort(e, 1), axis=0); d = A[e[:, 0], 0] - A[e[:, 1], 0]; e = np.where(d[:, None] > 0, e, e[:, ::-1])[np.abs(d) > .06]; e = e[A[e[:, 1], 1] <= pocas]
+    O = P + N * sesgo; s, n = np.zeros(len(P)), np.zeros(len(P))
+    for i, j in e:
+        v = O[j] - O[i]; L = np.linalg.norm(v)
+        if L > 1e-6 and arbol.ray_cast(Vector(O[i]), Vector(v / L), L)[0] is not None: s[j] += A[i, 0]; n[j] += 1
+    A[:, 0] = np.where(n > 0, s / np.maximum(n, 1), A[:, 0]); return A
+
+
 def oclusion(m, estorbos, rayos=40, alcance=0.40, sesgo=0.0015, semilla=3, visible=False):
     """Luz ambiente (0..1) de cada esquina, lanzando rayos contra el conjunto de estorbos (en 4 procesos).
-    Con visible=True devuelve también qué caras tienen alguna salida al exterior."""
+    Con visible=True devuelve también qué caras tienen alguna salida al exterior, y limpia las manchas de las esquinas escondidas."""
     import multiprocessing as mp
     q = np.concatenate([np.round(m.P.reshape(-1, 3) * 1e3), np.round(m.N.reshape(-1, 3) * 4)], 1).astype(np.int64); _, pri, inv = np.unique(q, axis=0, return_index=True, return_inverse=True); P, N = m.P.reshape(-1, 3)[pri], m.N.reshape(-1, 3)[pri]
     E = unir(*estorbos); arbol = BVHTree.FromPolygons([tuple(p) for p in E.P.reshape(-1, 3)], [tuple(t) for t in np.arange(len(E) * 3).reshape(-1, 3)], all_triangles=True)
     k = np.arange(rayos); r = np.sqrt((k + .5) / rayos); a = k * 2.399963; D = np.stack([r * np.cos(a), r * np.sin(a), np.sqrt(1 - r * r)], 1); _ao.update(P=P, N=N, D=D, g=np.random.default_rng(semilla).random(len(P)) * 6.283, arbol=arbol, alcance=alcance, sesgo=sesgo)
     c = np.linspace(0, len(P), 33).astype(int)
     with mp.get_context('fork').Pool(4) as pool: A = np.concatenate(pool.map(_ao_trozo, list(zip(c[:-1], c[1:])), chunksize=1))
+    if visible: A = _sin_fugas(P, N, A, inv.reshape(-1, 3), arbol, sesgo, rayos * .15)
     A = A[inv.ravel()].reshape(-1, 3, 2)
     if not visible: return A[..., 0]
     ve = A[..., 1].sum(1) > 0; largo = np.linalg.norm(m.P - np.roll(m.P, 1, 1), axis=2).max(1); dud = np.flatnonzero(~ve & (largo > .010)); T = m.P[dud]      # una cara grande puede asomar por el centro aunque sus esquinas queden tapadas

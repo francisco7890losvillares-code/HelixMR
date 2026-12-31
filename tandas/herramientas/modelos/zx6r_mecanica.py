@@ -47,23 +47,24 @@ def tornillos(pol, y, s, n, r=.0045, h=.0035, dentro=.006, color='#8d9095', torr
 SEC_VIGA = np.array([(-.70, -1), (.55, -1), (.92, -.86), (1.0, -.55), (.74, -.30), (.74, .34), (1.0, .60), (.92, .88), (.55, 1), (-.70, 1), (-1, .8), (-1, -.8)])
 
 
-def chasis():
-    M = Malla(); C = GRAFITO
+def chasis(C=GRAFITO, placa='#3a3d41', con_sub=True, cordon='#4a4d51', pipa=(1.106, 0, .908), cordones=2):
+    M = Malla()
     for s in (1, -1):
         q = SEC_VIGA * [s, 1]; cam = np.array([(1.120, .034, .862), (1.070, .088, .848), (.990, .138, .800), (.890, .158, .728), (.785, .160, .640), (.690, .152, .545), (.625, .144, .455), (.580, .140, .345)]) * [1, s, 1]
         M += viga(cam, (.088, .100, .112, .112, .106, .100, .098, .076), (.034, .034, .032, .032, .032, .032, .032, .030), C, seccion=q, n=54, ang=28)
         # placa del basculante, mecanizada
-        pl = redondea(Polygon([(.655, .500), (.590, .515), (.528, .450), (.520, .350), (.540, .280), (.600, .272), (.650, .350)]), .018); M += chapa(pl, s * .128, s * .150, C, FUNDIDO, bisel=.004); M += chapa(pl.buffer(-.012), s * .150, s * .1512, '#3a3d41', ANODIZADO, bisel=.0008)
+        pl = redondea(Polygon([(.655, .500), (.590, .515), (.528, .450), (.520, .350), (.540, .280), (.600, .272), (.650, .350)]), .018); M += chapa(pl, s * .128, s * .150, C, FUNDIDO, bisel=.004); M += chapa(pl.buffer(-.012), s * .150, s * .1512, placa, ANODIZADO, bisel=.0008)
         M += cilindro((.568, s * .148, .395), (.568, s * .158, .395), .0230, ALU, INOX, 30, bisel=.002, hueco=.0125) + cilindro((.568, s * .150, .395), (.568, s * .1545, .395), .0125, '#1a1b1d', PLASTICO, 6)
         for x, z in ((.606, .480), (.545, .318), (.612, .312)): M += tornillo((x, s * .1512, z), (0, s, 0), .0060, .0045)
         # anclajes del motor
         for x, y, z in ((.905, .176, .690), (.752, .178, .585)): M += cilindro((x, s * (y - .010), z), (x, s * (y + .003), z), .0165, C, FUNDIDO, 24, bisel=.002) + tornillo((x, s * (y + .003), z), (0, s, 0), .0080, .0060)
         # cordones de soldadura
-        for a, b in (((1.012, .148, .842), (.965, .158, .742)), ((.700, .168, .600), (.728, .168, .520))): l = np.linspace(np.array(a) * [1, s, 1], np.array(b) * [1, s, 1], 34); M += tubo(l, .0024 + .0010 * np.abs(np.sin(np.arange(34) * 1.57)), '#4a4d51', FUNDIDO, n=6)
+        for a, b in (((1.012, .148, .842), (.965, .158, .742)), ((.700, .168, .600), (.728, .168, .520)))[:cordones]: l = np.linspace(np.array(a) * [1, s, 1], np.array(b) * [1, s, 1], 34); M += tubo(l, .0024 + .0010 * np.abs(np.sin(np.arange(34) * 1.57)), cordon, FUNDIDO, n=6)
         # subchasis de dos tubos
+        if not con_sub: continue
         M += tubo(curva([(.700, s * .122, .640), (.600, s * .090, .692), (.360, s * .080, .764), (.160, s * .058, .822), (.02, s * .040, .884)], 20), .0125, C, FUNDIDO, n=10) + tubo(curva([(.615, s * .122, .520), (.500, s * .096, .610), (.330, s * .084, .715), (.250, s * .078, .772)], 16), .0105, C, FUNDIDO, n=10)
         M += tornillo((.700, s * .142, .640), (0, s, 0), .008, .006) + tornillo((.622, s * .138, .520), (0, s, 0), .008, .006)
-    M += cilindro((1.161, 0, .782), (1.106, 0, .908), .037, C, FUNDIDO, 32, bisel=.004) + viga([(1.070, 0, .835), (.980, 0, .800)], .060, (.16, .24), C, n=6)
+    M += cilindro((1.161, 0, .782), pipa, .037, C, FUNDIDO, 32, bisel=.004) + viga([(1.070, 0, .835), (.980, 0, .800)], .060, (.16, .24), C, n=6)
     M += viga([(.600, -.125, .505), (.600, .125, .505)], .050, .040, C, lateral=(1, 0, 0), n=8) + viga([(.560, -.125, .300), (.560, .125, .300)], .045, .040, C, lateral=(1, 0, 0), n=8)
     # amortiguador con depósito de gas
     a, b = np.array([.478, 0, .400]), np.array([.560, 0, .665]); u = norm(b - a); L = np.linalg.norm(b - a); B = base(b - a); w = np.linspace(0, 1, 190) * 7.2 * 2 * np.pi; r = .0355 - .003 * np.abs(np.linspace(-1, 1, 190)) ** 8
@@ -84,23 +85,23 @@ def tapa_motor(pts, s, y0, fondo, n, r=.014, relieve=None, color=FUND, rotulo=No
     return M
 
 
-def motor():
+def motor(rotulo='636', con_radiador=True, con_caja=True):
     M = Malla(); h = lambda *p, r=.02: redondea(Polygon(p), r)
     # cárter, cilindros, culata y caja del aire
     M += chapa(h((.575, .470), (.590, .345), (.700, .315), (.950, .315), (.985, .350), (.990, .440), (.890, .515), (.660, .535)), -.138, .138, FUND2, FUNDIDO, bisel=.012) + chapa(h((.620, .345), (.660, .230), (.730, .205), (.880, .210), (.930, .290), (.930, .345)), -.080, .080, FUND2, FUNDIDO, bisel=.012)
     M += chapa(h((.835, .480), (.985, .425), (1.055, .600), (.905, .665)), -.135, .135, FUND, FUNDIDO, bisel=.008) + chapa(h((.880, .640), (1.048, .580), (1.075, .660), (.915, .730)), -.146, .146, FUND2, FUNDIDO, bisel=.010) + chapa(h((.905, .712), (1.060, .655), (1.075, .690), (.985, .745), (.925, .750)), -.140, .140, '#1b1d20', FUNDIDO, bisel=.010)
-    M += chapa(h((.600, .730), (.700, .680), (1.000, .800), (1.030, .880), (.940, .930), (.700, .895), (.600, .820), r=.03), -.080, .080, '#0f1011', PLASTICO, bisel=.01)
+    if con_caja: M += chapa(h((.600, .730), (.700, .680), (1.000, .800), (1.030, .880), (.940, .930), (.700, .895), (.600, .820), r=.03), -.080, .080, '#0f1011', PLASTICO, bisel=.01)
     for k in range(4): z = .462 + k * .034; M += chapa(h((.842 + k * .014, z), (.980 + k * .013, z - .052), (.982 + k * .013, z - .046), (.844 + k * .014, z + .006), r=.001), -.1385, .1385, FUND, FUNDIDO, .0008)
     for s in (1, -1): M += tornillos(h((.900, .660), (1.050, .605), (1.062, .650), (.915, .710), r=.005), s * .146, s, 6, r=.005, dentro=.002) + cilindro((.975, s * .120, .668), (.975, s * .152, .668), .026, FUND, FUNDIDO, 28, bisel=.003)
     # izquierda: alternador, piñón y bomba de agua · derecha: embrague y tapa de encendido
-    M += tapa_motor([(.905, .440), (.850, .466), (.795, .442), (.775, .388), (.800, .334), (.855, .316), (.908, .342), (.925, .392)], 1, .140, .026, 9, relieve=(.850, .391, .050), rotulo='636')
+    M += tapa_motor([(.905, .440), (.850, .466), (.795, .442), (.775, .388), (.800, .334), (.855, .316), (.908, .342), (.925, .392)], 1, .140, .026, 9, relieve=(.850, .391, .050), rotulo=rotulo)
     M += tapa_motor([(.735, .470), (.660, .478), (.600, .440), (.596, .372), (.650, .340), (.720, .345), (.752, .400)], 1, .138, .016, 5, color=FUND2) + tapa_motor([(.778, .330), (.735, .345), (.700, .322), (.705, .285), (.745, .268), (.782, .290)], 1, .125, .020, 5, r=.008, color=FUND)
-    M += tapa_motor([(.780, .486), (.700, .500), (.625, .470), (.595, .405), (.615, .335), (.690, .305), (.765, .325), (.800, .400)], -1, .140, .030, 11, relieve=(.692, .402, .068), rotulo='636') + tapa_motor([(.920, .435), (.865, .455), (.820, .425), (.818, .370), (.862, .338), (.915, .355), (.935, .395)], -1, .140, .018, 7, relieve=(.874, .396, .034))
+    M += tapa_motor([(.780, .486), (.700, .500), (.625, .470), (.595, .405), (.615, .335), (.690, .305), (.765, .325), (.800, .400)], -1, .140, .030, 11, relieve=(.692, .402, .068), rotulo=rotulo) + tapa_motor([(.920, .435), (.865, .455), (.820, .425), (.818, .370), (.862, .338), (.915, .355), (.935, .395)], -1, .140, .018, 7, relieve=(.874, .396, .034))
     M += cilindro((.700, -.168, .500), (.700, -.150, .470), .012, '#1c1d1f', PLASTICO, 14, bisel=.002) + cilindro((.640, .070, .470), (.640, .118, .470), .034, FUND2, FUNDIDO, 28, bisel=.004)
     # manguitos de agua
     M += tubo(curva([(.742, .130, .300), (.800, .124, .268), (.900, .118, .290), (1.000, .120, .360), (1.062, .140, .450)], 26), .0155, '#141516', GOMA, n=14) + tubo(curva([(.985, -.110, .700), (1.040, -.140, .735), (1.085, -.148, .708)], 14), .0155, '#141516', GOMA, n=14)
     for p, d in (((.755, .130, .291), (1, -.12, -.6)), ((1.055, .140, .440), (.4, 0, 1)), ((.998, -.117, .708), (1, -.55, .5))): u = norm(d); c = np.array(p); M += cilindro(c - u * .004, c + u * .004, .0172, '#a2a6aa', ACERO, 20) + tornillo(c + [0, .017 * np.sign(p[1]), .004], (1, 0, 0), .003, .010)
-    return M + radiador()
+    return M + radiador() if con_radiador else M
 
 
 def radiador():
@@ -119,12 +120,16 @@ def radiador():
 CALOR = [(0, '#6b5a48'), (.12, '#8c6a3e'), (.28, '#7a4f6a'), (.40, '#4a5a94'), (.55, '#6f7f96'), (.72, '#8f8b84'), (1, '#97928b')]
 
 
-def escape():
+def colectores():
     M = Malla()
     for y in (.114, .040, -.040, -.114):
         c = curva([(1.030, y, .575), (1.062, y, .545), (1.068, y * .97, .450), (1.036, y * .86, .310), (.965, y * .62, .222), (.860, y * .42, .190), (.750, y * .28, .188)], 40); M += tinta_calor(tubo(c, .0190, TIT, TITANIO, n=16, arriba=(.3, 1, 0)), c, CALOR) + cilindro((1.012, y, .586), (1.030, y, .575), .027, '#3a3c3f', FUNDIDO, 20, bisel=.002)
         for q in (.35, .80): i = int(q * 39); u = norm(c[min(i + 1, 39)] - c[i - 1]); M += cilindro(c[i] - u * .0015, c[i] + u * .0015, .0205, '#6d675f', TITANIO, 18)
-    c = curva([(.780, 0, .188), (.700, 0, .186), (.610, -.028, .190), (.535, -.082, .212), (.470, -.136, .256), (.420, -.172, .306)], 40); M += tinta_calor(tubo(c, np.interp(np.linspace(0, 1, 40), [0, .12, .42, .60, 1], [.038, .050, .050, .029, .0275]), TIT, TITANIO, n=26, arriba=(.3, 1, 0)), c, [(0, '#7b6a5a'), (.35, '#6a5a78'), (.55, '#5a6a92'), (.8, '#8a8680'), (1, '#97928b')])
+    return M
+
+
+def escape():
+    M = colectores(); c = curva([(.780, 0, .188), (.700, 0, .186), (.610, -.028, .190), (.535, -.082, .212), (.470, -.136, .256), (.420, -.172, .306)], 40); M += tinta_calor(tubo(c, np.interp(np.linspace(0, 1, 40), [0, .12, .42, .60, 1], [.038, .050, .050, .029, .0275]), TIT, TITANIO, n=26, arriba=(.3, 1, 0)), c, [(0, '#7b6a5a'), (.35, '#6a5a78'), (.55, '#5a6a92'), (.8, '#8a8680'), (1, '#97928b')])
     # silencioso de sección hexagonal: cuerpo de titanio, embocadura y remate de carbono
     a, b = np.array([.432, -.176, .300]), np.array([.105, -.216, .486]); u = norm(b - a); L = np.linalg.norm(b - a); lat = norm(np.cross((0, 0, 1), u)); up = np.cross(u, lat); H = np.array(redondea(Polygon([(-.058, -.014), (-.030, -.046), (.034, -.046), (.060, -.012), (.052, .034), (.016, .050), (-.034, .046), (-.060, .018)]), .009).exterior.coords)[:-1]
     sec = lambda t, k, dx=0.0, dy=0.0: a + u * t * L + (H[:, :1] * k + dx) * up + (H[:, 1:] * k + dy) * lat; r = lambda S, col, mat: orienta(rejilla(np.stack(S), col, mat, cierra_v=True, ang=30), a + u * L * .5)
@@ -196,14 +201,15 @@ def flanco(cad, r, y, alto, veces=2, col='#d9dbdb', giro_=0.0, ancho=1.3):
     return M
 
 
-def rueda_del():
-    M = flanco('TANDAS', .2520, .0602, .0145) + flanco('SC  120/70 ZR17', .2500, .0602, .0062, giro_=.5, col='#8d8f90') + llanta(.0500) + disco(.155, .121, .0665) + disco(.155, .121, -.0665)
+def rueda_del(aro=llanta, rd=.155, marca='TANDAS'):
+    M = flanco(marca, .2520, .0602, .0145) + flanco('SC  120/70 ZR17', .2500, .0602, .0062, giro_=.5, col='#8d8f90') + aro(.0500) + disco(rd, rd - .034, .0665) + disco(rd, rd - .034, -.0665)
     n = 48; a = np.arange(n * 4) / (n * 4) * 2 * np.pi; r = np.tile([.050, .050, .0445, .0445], n); return M + chapa(Polygon(np.stack([r * np.cos(a), r * np.sin(a)], 1)).difference(Point(0, 0).buffer(.034)), .0560, .0580, '#7d8185', INOX, 0)
 
 
-def rueda_tras():
-    M = flanco('TANDAS', .2510, .0897, .0170) + flanco('SC  180/55 ZR17', .2480, .0897, .0070, giro_=.5, col='#8d8f90') + llanta(.0765, buje=.052) + disco(.110, .078, -.090, arana=False, botones=8) + cilindro((0, -.086, 0), (0, -.092, 0), .080, '#1c1d1f', ANODIZADO, 44, bisel=.001) + cilindro((0, .056, 0), (0, .097, 0), .058, '#1c1d1f', ANODIZADO, 44, bisel=.004)
-    n = 43; a = np.arange(n * 6) / (n * 6) * 2 * np.pi; r = np.tile([.1035, .1045, .1090, .1118, .1090, .1045], n); C = Polygon(np.stack([r * np.cos(a), r * np.sin(a)], 1)); vent = [affinity.rotate(redondea(Polygon([(.064, -.012), (.093, -.021), (.093, .021), (.064, .012)]), .005), k * 60, origin=(0, 0)) for k in range(6)]
+def rueda_tras(aro=llanta, n=43, marca='TANDAS'):
+    k_ = 1 if n == 43 else np.sin(np.pi / 43) / np.sin(np.pi / n)      # radio de la corona según sus dientes
+    M = flanco(marca, .2510, .0897, .0170) + flanco('SC  180/55 ZR17', .2480, .0897, .0070, giro_=.5, col='#8d8f90') + aro(.0765, buje=.052) + disco(.110, .078, -.090, arana=False, botones=8) + cilindro((0, -.086, 0), (0, -.092, 0), .080, '#1c1d1f', ANODIZADO, 44, bisel=.001) + cilindro((0, .056, 0), (0, .097, 0), .058, '#1c1d1f', ANODIZADO, 44, bisel=.004)
+    a = np.arange(n * 6) / (n * 6) * 2 * np.pi; r = np.tile([.1035, .1045, .1090, .1118, .1090, .1045], n) * k_; C = Polygon(np.stack([r * np.cos(a), r * np.sin(a)], 1)); vent = [affinity.rotate(redondea(Polygon([(.064, -.012), (.093, -.021), (.093, .021), (.064, .012)]), .005), k * 60, origin=(0, 0)) for k in range(6)]
     M += chapa(C.difference(unary_union(vent)).difference(Point(0, 0).buffer(.034)), .1005, .1075, '#3a3d42', ANODIZADO, .0010)
     for k in range(6): q = np.radians(k * 60 + 30); M += tornillo((np.cos(q) * .050, .1075, np.sin(q) * .050), (0, 1, 0), .0065, .006, ORO)
     for k in range(5): q = np.radians(k * 72 + 10); M += tornillo((np.cos(q) * .066, -.092, np.sin(q) * .066), (0, -1, 0), .0055, .004)
@@ -215,9 +221,9 @@ def goma_tras(): return cubierta(.315, .092, .0880, ab=.0760)
 
 
 # ------------------------------------------------------------------ tren delantero
-def pinza(s):
+def pinza(s, C=ORO):
     """Pinza radial monobloque de cuatro pistones."""
-    a0, a1 = 116, 180; an = np.radians(np.linspace(a0, a1, 18)); arco = lambda r, k=1: [(r * np.cos(t), r * np.sin(t)) for t in an[::k]]; mar = (O_D, (1, 0, 0), (0, 0, 1)); yd = .0665; C, mt = ORO, (.36, .9, 0, FUNDICION)
+    a0, a1 = 116, 180; an = np.radians(np.linspace(a0, a1, 18)); arco = lambda r, k=1: [(r * np.cos(t), r * np.sin(t)) for t in an[::k]]; mar = (O_D, (1, 0, 0), (0, 0, 1)); yd = .0665; mt = (.36, .9, 0, FUNDICION)
     cu = redondea(Polygon(arco(.1745) + arco(.113, -1)), .013); oj = [affinity.rotate(redondea(Polygon([(.121, -.008), (.142, -.010), (.142, .010), (.121, .008)]), .004), g, origin=(0, 0)) for g in (131, 148, 165)]; M = Malla()
     for y0, y1 in ((.0048, .0330), (-.0048, -.0230)): M += chapa(cu, s * (yd + y0), s * (yd + y1), C, mt, .006, marco=mar)
     an2 = np.radians(np.linspace(120, 176, 14)); pu = Polygon([(.1800 * np.cos(t), .1800 * np.sin(t)) for t in an2] + [(.1585 * np.cos(t), .1585 * np.sin(t)) for t in an2[::-1]]); vent = affinity.rotate(redondea(box(.150, -.024, .1745, .024), .006), 148, origin=(0, 0)); M += chapa(redondea(pu, .006).difference(vent), s * (yd - .0215), s * (yd + .0315), C, mt, .004, marco=mar)
@@ -227,19 +233,19 @@ def pinza(s):
     c = O_D + np.array([np.cos(np.radians(121)) * .150, s * .092, np.sin(np.radians(121)) * .150]); return M + cilindro(c, c + np.array([-.010, s * .010, .012]), .0042, ALU, INOX, 10, bisel=.0008)
 
 
-def botella():
-    """Parte no suspendida: barras interiores, pies, pinzas y guardabarros."""
-    M = Malla()
+def botella(rd=.155, col=ORO, guarda=guardabarros):
+    """Parte no suspendida: barras interiores, pies, pinzas y guardabarros. rd = radio de los discos: las pinzas van con él."""
+    M = Malla(); q_ = np.radians(148); hueco = ((rd - .155) * np.cos(q_), 0, (rd - .155) * np.sin(q_)); pz = (lambda s: pinza(s, col)) if rd == .155 else (lambda s: pinza(s, col).mueve(*hueco))
     for s in (1, -1):
         M += cilindro(barra(.060, s * YB), barra(.330, s * YB), .0205, '#d2c8b4', CROMO, 32); pie = redondea(Polygon([(-.026, -.030), (.030, -.030), (.036, .008), (.029, .128), (-.027, .128), (-.052, .112), (-.066, .090), (-.078, .060), (-.062, .040), (-.044, .030), (-.034, .008)]), .009).difference(unary_union([Point(0, 0).buffer(.0140), redondea(Polygon([(-.050, .062), (-.030, .050), (-.028, .088), (-.044, .092)]), .004)]))
         M += chapa(pie, s * (YB - .019), s * (YB + .019), GRAFITO, FUNDIDO, .005, marco=(O_D, FRENTE, EJE)) + cilindro(barra(.098, s * YB), barra(.152, s * YB), .0272, GRAFITO, FUNDIDO, 32, bisel=.004)
         M += cilindro(barra(0, s * (YB - .032)), barra(0, s * (YB + .026)), .0125, ALU, INOX, 28, bisel=.002, hueco=.0085)
         for q in (-.010, .010): M += tornillo(barra(-.0295, s * YB + q, -.012), -EJE, .0045, .0045)
-        M += pinza(s) + chapa(redondea(Polygon([(-.012, -.010), (.014, -.010), (.012, .040), (-.010, .040)]), .004), s * .060, s * .066, GRAFITO, FUNDIDO, .001, marco=(barra(.165, 0, .010), FRENTE, EJE))
+        M += pz(s) + chapa(redondea(Polygon([(-.012, -.010), (.014, -.010), (.012, .040), (-.010, .040)]), .004), s * .060, s * .066, GRAFITO, FUNDIDO, .001, marco=(barra(.165, 0, .010), FRENTE, EJE))
         # latiguillo metálico con su racor
         L = curva([O_D + [np.cos(np.radians(121)) * .150 - .010, s * .102, np.sin(np.radians(121)) * .150 + .012], barra(.235, s * .086, -.052), barra(.345, s * .068, -.050), barra(.44, s * .045, -.042)], 24); M += tubo(L, .0036, '#3b3e42', (.40, .7, 0, TEJIDO), n=8) + tubo(L[:3], .0052, ACENTO, ANODIZADO, n=8)
     M += cilindro(barra(0, -.10), barra(0, .10), .011, ALU, INOX, 18); M += tubo(curva([barra(.02, .070, -.050), barra(.10, .078, -.040), barra(.24, .080, -.040)], 12), .0024, '#101112', GOMA, n=6)
-    return M + guardabarros(O_D)
+    return M + guarda(O_D)
 
 
 # ------------------------------------------------------------------ basculante y cadena
@@ -267,12 +273,12 @@ def basculante():
     return M
 
 
-def cadena():
-    a, ra, b, rb = np.array([.648, .402]), .0382, np.array([0, .3064]), .1087; d = b - a; L = np.linalg.norm(d); f = np.arctan2(d[1], d[0]); g = np.arcsin((rb - ra) / L); n = lambda t: np.array([np.cos(t), np.sin(t)])
+def cadena(a=(.648, .402), ra=.0382, b=(0, .3064), rb=.1087):
+    a, b = np.array(a), np.array(b); d = b - a; L = np.linalg.norm(d); f = np.arctan2(d[1], d[0]); g = np.arcsin((rb - ra) / L); n = lambda t: np.array([np.cos(t), np.sin(t)])
     corona = [b + rb * n(t) for t in np.linspace(f - np.pi / 2 - g, f + np.pi / 2 + g, 28)]; pinon = [a + ra * n(t) for t in np.linspace(f + np.pi / 2 + g, f + 1.5 * np.pi - g, 14)]
     q = np.array(corona + pinon); q = np.vstack([q, q[:1]]); s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(q, axis=0), axis=1))]; paso = .015875; N = int(round(s[-1] / paso / 2)) * 2; u = np.linspace(0, s[-1], N + 1)[:-1]; C = np.stack([np.interp(u, s, q[:, k]) for k in (0, 1)], 1); M = Malla()
     for i in range(N):
         p, r = C[i], C[(i + 1) % N]; m = (p + r) / 2; t = norm(r - p); R = np.stack([(t[0], 0, t[1]), (0, 1, 0), (-t[1], 0, t[0])], 1); ex = i % 2; w = .0072 if ex else .0052; an = np.linspace(0, np.pi, 5); h = paso / 2; c = [(h + .0066 * np.sin(v), -.0066 * np.cos(v)) for v in an] + [(0, .0052)] + [(-h - .0066 * np.sin(v), .0066 * np.cos(v)) for v in an] + [(0, -.0052)]
         for s_ in (1, -1): M += chapa(Polygon(c), s_ * w, s_ * (w + .0017), ORO if ex else '#6d6552', (.34, .95, 0, LISO), 0).aplica(R, (m[0], .104, m[1]))
         M += cilindro((p[0], .104 - .0096, p[1]), (p[0], .104 + .0096, p[1]), .0030, '#8f8a7c', ACERO, 8) + cilindro((p[0], .104 - .0050, p[1]), (p[0], .104 + .0050, p[1]), .0050, '#4a4842', ACERO, 8)
-    return M + cilindro((.648, .092, .402), (.648, .114, .402), .0330, '#5d6064', ACERO, 32, bisel=.002)
+    return M + cilindro((a[0], .092, a[1]), (a[0], .114, a[1]), .0330, '#5d6064', ACERO, 32, bisel=.002)

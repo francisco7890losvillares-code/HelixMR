@@ -21,14 +21,17 @@ class Lamina {
 const hoja = (g, x, y, w, h, c) => { g.beginPath(); g.moveTo(x + c, y); g.lineTo(x + w, y); g.lineTo(x + w - c, y + h); g.lineTo(x, y + h); g.closePath(); };
 
 export class Hud {
-  constructor(circuito, ficha) {
-    this.c = circuito; this.f = ficha; this.n = 0; this.max = [0, 0]; this.txt = {}; this.pico = [0, 0]; this.dial = new Lamina('#cuadrante', 264, 264); this.inc = new Lamina('#inclinometro', 172, 132); this.gom = new Lamina('#telemetria', 300, 138); this.pla = new Lamina('#mapa', 196, 146);
+  constructor(circuito) {
+    this.c = circuito; this.n = 0; this.max = [0, 0]; this.txt = {}; this.pico = [0, 0]; this.dial = new Lamina('#cuadrante', 264, 264); this.inc = new Lamina('#inclinometro', 172, 132); this.gom = new Lamina('#telemetria', 300, 138); this.pla = new Lamina('#mapa', 196, 146);
     const { x, y, n } = circuito, x0 = Math.min(...x), x1 = Math.max(...x), y0 = Math.min(...y), y1 = Math.max(...y), e = Math.min(168 / (x1 - x0), 118 / (y1 - y0)), ox = (196 - (x1 - x0) * e) / 2, oy = (146 - (y1 - y0) * e) / 2; this.X = (p) => ox + (p - x0) * e; this.Y = (p) => 146 - oy - (p - y0) * e; this.via = new Path2D(); for (let i = 0; i < n; i += 4) this.via[i ? 'lineTo' : 'moveTo'](this.X(x[i]), this.Y(y[i])); this.via.closePath();
     this.t = { actual: $('#t-actual'), mejor: $('#t-mejor'), ultima: $('#t-ultima'), vuelta: $('#t-vuelta'), dif: $('#t-dif'), curva: $('#c-num'), dist: $('#c-dist') }; this.sect = [...document.querySelectorAll('#t-sectores i')]; this.aviso_ = $('#aviso');
     // electrónica: una línea por ajuste, con tantas marcas como niveles
     const caja = $('#elec'); this.el = {}; caja.replaceChildren(...AJUSTES.map(a => { const li = nodo('li'), p = nodo('span', 'niv'), num = nodo('em', 'num'), m = Array.from({ length: a.max }, () => nodo('i')); p.append(...m); li.append(nodo('b', '', a.sigla), p, num); this.el[a.id] = { li, m, num, v: -1, luz: false }; return li; }));
     this.dice = $('#e-dice'); this.tac = { sigla: $('#t-ajuste b'), num: $('#t-ajuste em') };
   }
+
+  /** Cuentavueltas, neumáticos y recorridos de la moto elegida. */
+  moto(ficha) { this.f = ficha; this.dial.fijo = null; this._cono = undefined; this.pico = [0, 0]; }
 
   /** Tamaño: el marcador se escala con la ventana y con lo que elija el jugador. */
   mide(op, tac) {

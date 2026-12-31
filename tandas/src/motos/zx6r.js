@@ -14,6 +14,7 @@ export const ZX6R = {
   marca: 'Kawasaki',
   modelo: 'Ninja ZX-6R',
   corto: 'ZX-6R',
+  dorsal: '63',
   cilindrada: 636,
   potenciaCV: 130,
   parNm: 70.8,

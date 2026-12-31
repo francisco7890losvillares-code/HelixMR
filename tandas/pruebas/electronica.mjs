@@ -1,7 +1,7 @@
 /** Qué cambia de verdad cada nivel de la electrónica: maniobras iguales, un ajuste cada vez.   node pruebas/electronica.mjs [tc|abs|cab|fm|pot] */
-import { Moto } from '../src/fisica/moto.js'; import { ZX6R } from '../src/motos/zx6r.js'; import { cambioAutomatico } from '../src/fisica/cambio.js'; import { AJUSTES, AJUSTE, BASE } from '../src/fisica/electronica.js';
+import { Moto } from '../src/fisica/moto.js'; import { MOTOS } from '../src/motos/catalogo.js'; import { cambioAutomatico } from '../src/fisica/cambio.js'; import { AJUSTES, AJUSTE, BASE } from '../src/fisica/electronica.js';
 const g = 180 / Math.PI, D = .001, plano = (mu) => (x, y, S) => { S.z = 0; S.nx = 0; S.ny = 0; S.nz = 1; S.mu = mu; S.tipo = 0; S.rr = .015; }, solo = process.argv[2];
-const nueva = (v, k, ay) => { const m = new Moto(ZX6R); m.ayudas = { ...BASE, limite: true, auto: true, ...ay }; m.reset(0, 0, 0, 0, v, k); m.del.neu.reset(85); m.tras.neu.reset(88); return m; };
+const nueva = (v, k, ay) => { const m = new Moto(MOTOS[process.env.MOTO ?? 'zx6r']); m.ayudas = { ...BASE, limite: true, auto: true, ...ay }; m.reset(0, 0, 0, 0, v, k); m.del.neu.reset(85); m.tras.neu.reset(88); return m; };
 /** Avanza T segundos con los mandos f(t, m) y devuelve los máximos. fin(m) corta antes. */
 function corre(m, T, f, { mu = 1, fin, cambia = false } = {}) {
   const s = plano(mu), r = { alzaDel: 0, alzaTras: 0, cruce: 0, patina: 0, bloqueo: 0, gMax: 0, incl: 0 }, x0 = m.p[0]; let t = 0;

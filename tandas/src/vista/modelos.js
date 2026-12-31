@@ -1,9 +1,10 @@
 /** Modelos propios en binario compacto (ver herramientas/modelos): lectura y material único por vértice. */
 import * as THREE from 'three';
+import { expande } from './compacta.js';
 
 /** Devuelve { meta, nodos: { nombre: { geo, grupo, padre, pivote } } }. */
 export function leeModelo(bytes) {
-  const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes), dv = new DataView(u8.buffer, u8.byteOffset), nj = dv.getUint32(4, true), cab = JSON.parse(new TextDecoder().decode(u8.subarray(8, 8 + nj))), b0 = 8 + nj, nodos = {};
+  const u8 = expande(bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes)), dv = new DataView(u8.buffer, u8.byteOffset), nj = dv.getUint32(4, true), cab = JSON.parse(new TextDecoder().decode(u8.subarray(8, 8 + nj))), b0 = 8 + nj, nodos = {};
   if (String.fromCharCode(...u8.subarray(0, 4)) !== 'TND2') throw new Error('modelo en un formato que no se conoce');
   for (const d of cab.nodos) {
     const n = d.nv, P = new Float32Array(n * 3), N = new Int16Array(n * 4), C = new Uint8Array(n * 4), M = new Uint8Array(n * 4), U = d.uv ? new Float32Array(n * 2) : null, X = d.extra ? new Uint8Array(n * d.extra) : null, e = d.escala / 32767, [cx, cy, cz] = d.centro;

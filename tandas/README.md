@@ -1,6 +1,6 @@
 # Tandas
 
-Juego de motos en circuito para el navegador, con física medianamente realista: una **Kawasaki Ninja ZX-6R (636)** en el **Circuito de Almería**.
+Juego de motos en circuito para el navegador, con física medianamente realista: dos motos, la **Kawasaki Ninja ZX-6R (636)** y la **ZX-6R Cup de 2004**, en el **Circuito de Almería**.
 
 ## Jugar
 
@@ -32,7 +32,7 @@ Los menús también se manejan con el mando: cruceta o stick para moverse, A par
 
 **Cámaras.** Tercera persona, dentro del casco y manillar. «Ver una vuelta» añade la de televisión.
 
-**La moto de cerca.** En el menú, «Verla de cerca y elegir colores»: se gira, se acerca y se elige entre siete decoraciones, con piloto o sin él.
+**La moto de cerca.** En el menú, «Verla de cerca y elegir colores»: se gira, se acerca y se elige entre ocho decoraciones, con piloto o sin él. Cada moto guarda la suya.
 
 ## Electrónica en marcha
 
@@ -61,22 +61,22 @@ Lo que hace cada nivel, medido con `pruebas/electronica.mjs`. Se cambia sólo es
 
 - **Chasis**: once grados de libertad resueltos mil veces por segundo. Las dos suspensiones, la dirección y cada rueda se mueven por separado, así que el peso pasa de una rueda a otra al frenar y al acelerar, la horquilla se hunde, la moto se encabrita y la rueda trasera se levanta porque lo piden las fuerzas, no porque esté animado.
 - **Neumáticos**: Fórmula Mágica con agarre combinado (frenar y tumbar gastan del mismo agarre), empuje por caída, longitudes de relajación, sensibilidad a la carga, desgaste y temperatura en tres bandas: izquierda, centro y derecha.
-- **Motor y transmisión**: curva de par del 636, embrague, inercia, freno motor y las seis relaciones de catálogo.
+- **Motor y transmisión**: curva de par de cada moto, embrague, inercia, freno motor y sus seis relaciones.
 - **Electrónica**: control de tracción, ABS, anticaballito, freno motor y mapas de potencia, por niveles y en marcha, más un límite de inclinación que se puede quitar.
 - **Pista**: altura, peralte, pianos, tierra, grava y escapatorias, cada uno con su agarre.
 
 Cifras medidas con `pruebas/banco.mjs`:
 
-| | |
-|---|---|
-| 0 a 100 km/h | 3,6 s |
-| 0 a 200 km/h | 9,4 s |
-| Velocidad punta | 255 km/h |
-| Frenada de 99 a 0 km/h | 38,7 m, con la horquilla hundida 117 mm |
-| Curva sostenida a 50° | 1,15 g |
-| Vuelta del piloto automático | 1:55,7 |
+| | ZX-6R | ZX-6R Cup |
+|---|---|---|
+| 0 a 100 km/h | 3,6 s | 3,3 s |
+| 0 a 200 km/h | 9,4 s | 8,1 s |
+| Velocidad punta | 255 km/h | 264 km/h |
+| Frenada de 99 a 0 km/h | 38,7 m, con la horquilla hundida 117 mm | 38,7 m, con la horquilla hundida 92 mm |
+| Curva sostenida a 50° | 1,15 g | 1,14 g |
+| Vuelta del piloto automático | 1:55,7 | 1:55,0 |
 
-Lo que Kawasaki no publica (inercias, muelles, rigidez y agarre de la goma) está **estimado** con valores habituales en una supersport de 600.
+De la ZX-6R, lo que Kawasaki no publica (inercias, muelles, rigidez y agarre de la goma) está **estimado** con valores habituales en una supersport de 600. Los números de la ZX-6R Cup son los de su mod para GP Bikes.
 
 ## Construir
 
@@ -100,14 +100,16 @@ node pruebas/malla.mjs               # geometría del circuito
 node pruebas/navegador.mjs controles # el juego entero en un navegador; hace falta Playwright
 ```
 
-`navegador.mjs` tiene seis pruebas: `teclado`, `controles` (reasignar teclas y botones), `mando` (con uno simulado), `tactil`, `moto` (expositor y colores) y `marco` (el juego dentro de otra página).
+Las de física usan la ZX-6R; con `MOTO=zx6rcup` delante, la ZX-6R Cup.
+
+`navegador.mjs` tiene siete pruebas: `teclado`, `controles` (reasignar teclas y botones), `mando` (con uno simulado), `tactil`, `moto` (expositor y colores), `motos` (elegir moto) y `marco` (el juego dentro de otra página).
 
 ## Carpetas
 
 | | |
 |---|---|
 | `src/fisica/` | moto, neumático, cambio y álgebra |
-| `src/motos/zx6r.js` | ficha física de la ZX-6R: masas, geometría, suspensiones, goma y motor |
+| `src/motos/` | una ficha física por moto (masas, geometría, suspensiones, goma y motor) y `catalogo.js`, con las que se pueden elegir |
 | `src/pista/` | circuito, superficies, choques y piloto automático |
 | `src/vista/` | escena, materiales, moto y piloto animados, cámaras y efectos |
 | `src/sonido/`, `src/ui/` | motor sintetizado, marcador y menús |
@@ -115,13 +117,14 @@ node pruebas/navegador.mjs controles # el juego entero en un navegador; hace fal
 | `src/controles.js`, `src/entrada.js` | qué tecla o botón hace cada cosa; lectura de teclado, mando y pantalla táctil |
 | `src/descarga.js` | botón «Descargar el juego» cuando se juega como artefacto de Claude |
 | `herramientas/circuito/` | descarga los datos abiertos de un circuito real y lo construye |
-| `herramientas/modelos/` | modelos 3D hechos por código con Blender (`bpy`): `zx6r.py` monta la moto con su carrocería, su mecánica y su puesto de mando; `piloto.py` hace el piloto |
+| `herramientas/modelos/` | modelos 3D hechos por código con Blender (`bpy`): `zx6r.py` y `zx6rcup.py` montan cada moto, con su carrocería y con la mecánica y el puesto de mando que comparten; `hojas.py` curva las chapas de la Cup a partir de sus piezas planas; `piloto.py` hace el piloto, con el dorsal de cada moto |
 | `herramientas/texturas/`, `herramientas/fuentes/` | suelos, vegetación y cifras del marcador |
 
-**Otra moto** necesita una ficha como `src/motos/zx6r.js` y un modelo como `herramientas/modelos/zx6r.py`. **Otro circuito** necesita una configuración como `herramientas/circuito/almeria.json`; los pasos están al principio de `descargar.py` y `construir.py`.
+**Otra moto** necesita una ficha como `src/motos/zx6r.js`, un modelo como el que hace `herramientas/modelos/zx6r.py` (en `datos/motos/`) y una línea en `src/motos/catalogo.js`. **Otro circuito** necesita una configuración como `herramientas/circuito/almeria.json`; los pasos están al principio de `descargar.py` y `construir.py`.
 
 ## Datos y licencias
 
+- **ZX-6R Cup 2004**: basada en el mod «ZX6R CUP V0.1» de X1mk_Z3 para GP Bikes. De él salen los números de su ficha y su aspecto; el modelo, los dibujos y el sonido se han hecho de nuevo, y aquí no hay ningún archivo suyo.
 - **Trazado, edificios y caminos**: © colaboradores de OpenStreetMap, licencia ODbL. `datos/almeria.json` es una base de datos derivada y se distribuye con la misma licencia.
 - **Relieve**: Copernicus DEM GLO-30, © DLR e.V. 2010-2014 y © Airbus Defence and Space GmbH 2014-2018, proporcionado en el marco de COPERNICUS por la Unión Europea y la ESA; todos los derechos reservados.
 - **Color del terreno**: contiene datos modificados de Copernicus Sentinel 2024.

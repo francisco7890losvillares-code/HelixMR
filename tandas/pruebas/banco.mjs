@@ -1,9 +1,9 @@
 import { Moto } from '../src/fisica/moto.js';
-import { ZX6R } from '../src/motos/zx6r.js';
+import { MOTOS } from '../src/motos/catalogo.js';
 const g = 180 / Math.PI, DT = 0.001;
 const plano = (x, y, S) => { S.z = 0; S.nx = 0; S.ny = 0; S.nz = 1; S.mu = 1; S.tipo = 0; S.rr = 0.015; };
 const ctl = (o = {}) => ({ gas: 0, frenoDel: 0, frenoTras: 0, lean: 0, ...o });
-const nueva = (v = 0, m = 1) => { const b = new Moto(ZX6R); b.reset(0, 0, 0, 0, v, m); b.del.neu.reset(85); b.tras.neu.reset(88); return b; };
+const nueva = (v = 0, m = 1) => { const b = new Moto(MOTOS[process.env.MOTO ?? 'zx6r']); b.reset(0, 0, 0, 0, v, m); b.del.neu.reset(85); b.tras.neu.reset(88); return b; };
 const auto = (b) => { if (b.tCambio > 0) return; const f = b.f.motor;
   if (b.rpm > f.subir && b.marcha < 6 && b.acoplado) b.cambiar(1);
   else if (b.marcha > 1 && b.acoplado && b.rpm * b.f.marchas[b.marcha - 2] / b.f.marchas[b.marcha - 1] < 11000 && b.gasEf < 0.2) b.cambiar(-1); };

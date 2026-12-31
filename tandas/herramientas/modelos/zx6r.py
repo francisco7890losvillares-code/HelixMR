@@ -29,14 +29,19 @@ def nodos(solo=()):
     pon('pantalla', pantalla, uv=1.0, grupo='pantalla'); pon('cristales', cristales, grupo='cristal'); return N
 
 
-if __name__ == '__main__':
-    sal, *solo = sys.argv[1:]; con_luz = 'sinao' not in solo; N = nodos([q for q in solo if q != 'sinao']); print(f'piezas: {time.time() - t0:.1f} s')
+def exporta(sal, N, meta, con_luz=True):
+    """Calcula la luz ambiente de cada pieza, quita lo que queda encerrado y escribe el modelo."""
+    print(f'piezas: {time.time() - t0:.1f} s')
     if con_luz:
         mallas = {d['nombre']: d['malla'] for d in N if d['nombre'] not in SIN_LUZ}
         for d in N:
             n = d['nombre']
             if n not in mallas: continue
             d['ao'], ve = oclusion(mallas[n], [m for k, m in mallas.items() if n not in GIRAN or k in GIRAN[n]], alcance=.12 if n in GIRAN else .38, visible=True); d['total'] = len(ve); d['malla'], d['ao'] = mallas[n].filtra(ve), d['ao'][ve]      # fuera lo que queda encerrado
-    meta = dict(ejeDel=list(EJE_D), ejeTras=list(EJE_T), ejeDir=EJE.tolist(), pivDir=[1.501 - .4348 * .80, 0, .80], pivBasc=[.568, 0, .395], punos=[[PUNO(s, .322).tolist(), triedro(s).T.tolist()] for s in (1, -1)], pantalla=[C_P.tolist(), N_P.tolist()])
     for d in N: print(f"{d['nombre']:12s} {len(d['malla']):6d}" + (f" de {d['total']}" if 'total' in d else ''))
     print(empaqueta(sal, N, meta), f'{time.time() - t0:.1f} s')
+
+
+if __name__ == '__main__':
+    meta = dict(ejeDel=list(EJE_D), ejeTras=list(EJE_T), ejeDir=EJE.tolist(), pivDir=[1.501 - .4348 * .80, 0, .80], pivBasc=[.568, 0, .395], punos=[[PUNO(s, .322).tolist(), triedro(s).T.tolist()] for s in (1, -1)], pantalla=[C_P.tolist(), N_P.tolist()])
+    exporta(sys.argv[1], nodos([q for q in sys.argv[2:] if q != 'sinao']), meta, 'sinao' not in sys.argv)

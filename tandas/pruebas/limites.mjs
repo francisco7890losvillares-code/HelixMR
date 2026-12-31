@@ -1,9 +1,9 @@
 import { Moto } from '../src/fisica/moto.js';
-import { ZX6R } from '../src/motos/zx6r.js';
+import { MOTOS } from '../src/motos/catalogo.js';
 import { NADA } from '../src/fisica/electronica.js';
 const g = 180 / Math.PI, DT = 0.001;
 const plano = (mu = 1, tipo = 0, rug = 0) => (x, y, S) => { S.z = rug * (Math.sin(x * 2.1) * Math.sin(y * 1.7 + 1) + .5 * Math.sin(x * 5.3 + y)); S.nx = 0; S.ny = 0; S.nz = 1; S.mu = mu; S.tipo = tipo; S.rr = tipo ? 0.12 : 0.015; };
-const nueva = (v, m, ay = {}) => { const b = new Moto(ZX6R); Object.assign(b.ayudas, ay); b.reset(0, 0, 0, 0, v, m); b.del.neu.reset(85); b.tras.neu.reset(88); return b; };
+const nueva = (v, m, ay = {}) => { const b = new Moto(MOTOS[process.env.MOTO ?? 'zx6r']); Object.assign(b.ayudas, ay); b.reset(0, 0, 0, 0, v, m); b.del.neu.reset(85); b.tras.neu.reset(88); return b; };
 const C = (o) => ({ gas: 0, frenoDel: 0, frenoTras: 0, lean: 0, ...o });
 function corre(nombre, b, T, f, suelo = plano(), cada = 0) {
   let mx = { lean: 0, rate: 0, dir: 0, par: 0, kr: 0, kf: 0, beta: 0 }, log = [];
