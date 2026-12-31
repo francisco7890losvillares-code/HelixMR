@@ -36,6 +36,7 @@ export class Marcas {
     this.P.addUpdateRange(i * 12, 12); this.C.addUpdateRange(i * 16, 16); this.toca = true; this.ult[k] = q;
   }
   actualiza() { if (this.toca) { this.P.needsUpdate = this.C.needsUpdate = true; this.toca = false; } }   // three borra los tramos al subirlos
+  borra() { this.C.array.fill(0); this.C.clearUpdateRanges(); this.C.needsUpdate = true; this.ult = [null, null]; }
 }
 
 /** Penumbra bajo la moto: el cielo que ella misma le tapa al suelo. Es lo que la pega al asfalto donde no da el sol. */
@@ -54,7 +55,7 @@ export class Penumbra {
 /** Línea de trazada: verde = gas, ámbar = suelta, roja = frena, según la velocidad a la que se llega. */
 export class Linea {
   constructor(escena, c, guia) {
-    const n = c.n, P = new Float32Array((n + 1) * 6), D = new Float32Array((n + 1) * 6), I = [], w = .29; let s = 0;
+    this.c = c; const n = c.n, P = new Float32Array((n + 1) * 6), D = new Float32Array((n + 1) * 6), I = [], w = .29; let s = 0;
     for (let i = 0; i <= n; i++) { const q = i % n, x = guia.X[q], y = guia.Y[q], nx = -guia.TY[q], ny = guia.TX[q]; for (const k of [0, 1]) { const e = k ? -w : w, X = x + nx * e, Y = y + ny * e, j = i * 2 + k; P.set([X, c.altura(X, Y) + .018, -Y], j * 3); D.set([i === n ? c.L : c.s[q], guia.v[q], e / w], j * 3); } if (i < n) I.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('aD', new THREE.BufferAttribute(D, 3)); g.setIndex(I); this.L = c.L;
     this.m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -10, uniforms: { uS: { value: 0 }, uV: { value: 0 }, uL: { value: c.L } },
@@ -68,6 +69,7 @@ export class Linea {
   }
   /** Otra moto: la misma línea con sus velocidades. */
   velocidades(guia) { const a = this.o.geometry.attributes.aD, n = guia.v.length; for (let i = 0; i < a.count; i++) a.setY(i, guia.v[(i >> 1) % n]); a.needsUpdate = true; }
+  retira() { this.o.removeFromParent(); this.o.geometry.dispose(); this.m.dispose(); }
   actualiza(s, v, ver) { this.o.visible = ver; this.m.uniforms.uS.value = s; this.m.uniforms.uV.value = v; }
 }
 

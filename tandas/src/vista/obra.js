@@ -4,7 +4,7 @@ const lin = (h) => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
 
 /** Volúmenes pintados por vértice. Coordenadas del circuito (x este, y norte, z arriba). */
 export class Obra {
-  constructor() { this.p = []; this.n = []; this.c = []; this.i = []; }
+  constructor() { this.p = []; this.n = []; this.c = []; this.i = []; this.color = lin; }
   quad(a, b, c, d, n, col) { const k = this.p.length / 3; for (const q of [a, b, c, d]) { this.p.push(q[0], q[2], -q[1]); this.n.push(n[0], n[2], -n[1]); this.c.push(...col); } this.i.push(k, k + 1, k + 2, k, k + 2, k + 3); }
   /** Caja centrada en planta, apoyada en z; rumbo = dirección de lx. */
   caja(x, y, z, lx, ly, lz, rumbo, color, techo) {
@@ -14,11 +14,13 @@ export class Obra {
     this.quad(P(-a, -b, lz), P(a, -b, lz), P(a, b, lz), P(-a, b, lz), [0, 0, 1], t); if (z > 0.5) this.quad(P(-a, b, 0), P(a, b, 0), P(a, -b, 0), P(-a, -b, 0), [0, 0, -1], k);
     return this;
   }
-  /** Prisma de planta poligonal cualquiera. */
-  prisma(pol, z0, z1, color, techo) {
+  /** Prisma de planta poligonal cualquiera. Las alturas pueden ser funciones de (x, y), para seguir la pendiente; con suelo = color se cierra por debajo. */
+  prisma(pol, z0, z1, color, techo, suelo) {
+    const A = (z, a) => (typeof z === 'function' ? z(a[0], a[1]) : z);
     let q = pol.slice(); if (THREE.ShapeUtils.area(q.map(a => new THREE.Vector2(a[0], a[1]))) < 0) q.reverse();
-    const k = lin(color), t = lin(techo ?? color); q.forEach((a, i) => { const b = q[(i + 1) % q.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; this.quad([a[0], a[1], z0], [b[0], b[1], z0], [b[0], b[1], z1], [a[0], a[1], z1], [(b[1] - a[1]) / L, -(b[0] - a[0]) / L, 0], k); });
-    const V = q.map(a => new THREE.Vector2(a[0], a[1])), b0 = this.p.length / 3; for (const a of q) { this.p.push(a[0], z1, -a[1]); this.n.push(0, 1, 0); this.c.push(...t); } for (const f of THREE.ShapeUtils.triangulateShape(V, [])) this.i.push(b0 + f[0], b0 + f[1], b0 + f[2]); return this;
+    const k = lin(color), t = lin(techo ?? color); q.forEach((a, i) => { const b = q[(i + 1) % q.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; this.quad([a[0], a[1], A(z0, a)], [b[0], b[1], A(z0, b)], [b[0], b[1], A(z1, b)], [a[0], a[1], A(z1, a)], [(b[1] - a[1]) / L, -(b[0] - a[0]) / L, 0], k); });
+    const V = q.map(a => new THREE.Vector2(a[0], a[1])), F = THREE.ShapeUtils.triangulateShape(V, []), tapa = (z, n, col, orden) => { const b0 = this.p.length / 3; for (const a of q) { this.p.push(a[0], A(z, a), -a[1]); this.n.push(0, n, 0); this.c.push(...col); } for (const f of F) this.i.push(...orden.map(k => b0 + f[k])); };
+    tapa(z1, 1, t, [0, 1, 2]); if (suelo) tapa(z0, -1, lin(suelo), [0, 2, 1]); return this;
   }
   /** Tejado a cuatro aguas / carpa sobre una planta rectangular. */
   carpa(x, y, z, lx, ly, h, rumbo, color) {

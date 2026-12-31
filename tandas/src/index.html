@@ -31,7 +31,7 @@
   <div class="dentro">
     <div class="cab"><h1>Tandas</h1><div class="menor"><claude-share hidden><button type="button">Compartir</button></claude-share><claude-comment hidden><button type="button">Comentar</button></claude-comment></div></div>
     <section><div class="cab"><h2 id="l-moto">Moto</h2><div class="enlaces"><button id="ver-moto" type="button">Verla y elegir colores</button><button data-abre="reglaje" type="button">Puesta a punto</button></div></div><div id="motos" class="fila" role="radiogroup" aria-labelledby="l-moto"></div><p id="ficha"></p></section>
-    <section class="circuito"><div><h2 id="l-circ">Circuito</h2><p class="gordo">Circuito de Almería</p><p id="f-circ"></p></div><svg id="trazado" viewBox="0 0 200 150" aria-hidden="true"></svg></section>
+    <section class="circuito"><div><h2 id="l-circ">Circuito</h2><div id="circuitos" class="fila" role="radiogroup" aria-labelledby="l-circ"></div><p id="f-circ"></p></div><svg id="trazado" viewBox="0 0 200 150" aria-hidden="true"></svg></section>
     <section><h2 id="l-nivel">Nivel</h2><div id="niveles" class="seg" role="radiogroup" aria-labelledby="l-nivel"></div><p id="t-nivel"></p></section>
     <section><h2 id="l-cam">Cámara</h2><div id="cams" class="seg" role="radiogroup" aria-labelledby="l-cam"></div></section>
     <div class="acciones primaria"><button id="salir-pista" class="principal" type="button">Salir a pista</button><button id="ver-demo" type="button">Ver una vuelta</button></div>
@@ -66,11 +66,11 @@
   </div>
   <div class="fijo"><button id="r-serie" type="button">Dejarlo de serie</button><button id="r-luego" type="button" hidden>Montarlo luego</button><button id="r-hecho" class="principal" type="button">Hecho</button></div></dialog>
 
-<dialog id="creditos"><h2>Datos y créditos</h2><p id="atribucion"></p><p>Letra: Saira Condensed, de Omnibus-Type, con licencia OFL. Motor gráfico: three.js, con licencia MIT.</p><p>Proyecto de aficionado, sin relación con Kawasaki ni con el Circuito de Almería. Las motos, el piloto y el entorno están modelados para este juego; los anunciantes del muro son inventados. La ficha de la ZX-6R usa datos de catálogo, y lo que el fabricante no publica (inercias, muelles, agarre de la goma) está estimado.</p><p>La ZX-6R Cup 2004 está basada en el mod «ZX6R CUP V0.1» de X1mk_Z3 para GP Bikes: de él salen sus datos y su aspecto. El modelo, los dibujos y el sonido se han hecho de nuevo para este juego, sin usar sus archivos.</p><button class="cierra principal" type="button">Hecho</button></dialog>
+<dialog id="creditos"><h2>Datos y créditos</h2><p id="atribucion"></p><p>Letra: Saira Condensed, de Omnibus-Type, con licencia OFL. Motor gráfico: three.js, con licencia MIT.</p><p>Proyecto de aficionado, sin relación con Kawasaki, el Circuito de Almería ni el Circuit d’Alcarràs. Las motos, el piloto y el entorno están modelados para este juego; los anunciantes del muro son inventados. La ficha de la ZX-6R usa datos de catálogo, y lo que el fabricante no publica (inercias, muelles, agarre de la goma) está estimado.</p><p>La ZX-6R Cup 2004 está basada en el mod «ZX6R CUP V0.1» de X1mk_Z3 para GP Bikes: de él salen sus datos y su aspecto. El modelo, los dibujos y el sonido se han hecho de nuevo para este juego, sin usar sus archivos.</p><p>En Alcarràs, el ancho de la pista, los pianos, la grava, los muros y el edificio de boxes están medidos en el circuito «Circuito Alcarras V2» de JCS726 para GP Bikes. El terreno, los dibujos y los edificios se han hecho de nuevo, sin usar sus archivos.</p><button class="cierra principal" type="button">Hecho</button></dialog>
 
 <div id="fundido"></div>
 
-<div id="carga"><div><h1>Tandas</h1><p>Kawasaki ZX-6R en el Circuito de Almería</p><div id="barra"><i></i></div><p id="t-carga">Cargando</p></div></div>
+<div id="carga"><div><h1>Tandas</h1><p>Motos y circuitos de verdad</p><div id="barra"><i></i></div><p id="t-carga">Cargando</p></div></div>
 <script>function avance(p, t) { var b = document.querySelector('#barra i'), q = document.getElementById('t-carga'); if (b) b.style.width = p + '%'; if (q) q.textContent = t || 'Cargando ' + Math.round(p) + ' %'; }</script>
 <!--DATOS-->
 <script>/*JUEGO*/</script>

@@ -6,7 +6,11 @@ export const CAMARAS = [{ id: 'tercera', nombre: 'Tercera persona', corto: 'Terc
 
 export class Camaras {
   constructor(circuito, altura) {
-    this.c = circuito; this.alt = altura; this.cam = new THREE.PerspectiveCamera(60, 1, .12, 42000); this.calma = false; this.man = [.86, 1.165, -.17, 72]; this.mira = [.34, .32]; this.corta(); this.tv = [];
+    this.cam = new THREE.PerspectiveCamera(60, 1, .12, 42000); this.calma = false; this.man = [.86, 1.165, -.17, 72]; this.mira = [.34, .32]; this.circuito(circuito, altura);
+  }
+  /** Otro circuito: otro suelo y otros puntos de televisión. */
+  circuito(circuito, altura) {
+    this.c = circuito; this.alt = altura; this.tv = []; this.corta();
     // puntos de televisión: por fuera de la pista, cada 230 m, algo elevados
     const c = circuito, w = c.datos.ancho / 2; for (let s = 60; s < c.L - 60; s += 233) { const i = c.indice(s) | 0; let k = 0; for (let q = -25; q <= 25; q++) k += c.k[(i + q + c.n) % c.n]; const l = k > 0 ? 1 : 0, f = Math.max(9, (c.valla[l][i] || 0) + 3.2, Math.min(c.libre[l][i] - w - 2, 15)), p = c.punto(i, (l ? -1 : 1) * (w + f)); this.tv.push({ s, p: V(p[0], altura(p[0], p[1]) + 2.6 + (s * 7 % 3), -p[1]) }); }
   }

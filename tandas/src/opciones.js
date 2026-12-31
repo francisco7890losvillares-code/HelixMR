@@ -1,6 +1,7 @@
 /** Opciones del jugador, con tres niveles de ayudas ya preparados. */
 import { AJUSTES } from './fisica/electronica.js';
 import { MOTOS, DE_SERIE } from './motos/catalogo.js';
+import { CIRCUITOS, PRIMERO } from './circuitos/catalogo.js';
 import { limpia, igual, DE_FABRICA } from './fisica/reglaje.js';
 const CLAVE = 'tandas-opciones-2', ANTES = 'tandas-opciones-1';
 export const NIVELES = {
@@ -10,7 +11,7 @@ export const NIVELES = {
 };
 const tactil = () => { try { return matchMedia('(pointer: coarse)').matches; } catch { return false; } };
 export const ponNivel = (o, k) => Object.assign(o, NIVELES[k].op, NIVELES[k].el);
-export function porDefecto() { return { ...ponNivel({}, tactil() ? 'facil' : 'normal'), ajuste: 'tc', camara: 'tercera', calidad: 'auto', volumen: .8, telemetria: innerWidth > 1000, fantasma: true, marcador: 'completo', escalaHud: 1, zona: .09, curva: 1.3, vibra: true, pedales: 'der', moto: DE_SERIE, colores: 'verde', pinturas: {}, reglajes: {} }; }
+export function porDefecto() { return { ...ponNivel({}, tactil() ? 'facil' : 'normal'), ajuste: 'tc', camara: 'tercera', calidad: 'auto', volumen: .8, telemetria: innerWidth > 1000, fantasma: true, marcador: 'completo', escalaHud: 1, zona: .09, curva: 1.3, vibra: true, pedales: 'der', moto: DE_SERIE, circuito: PRIMERO, colores: 'verde', pinturas: {}, reglajes: {} }; }
 
 /** Margen antes de caerse que trae cada nivel, para las opciones guardadas antes de que se pudiera elegir. */
 const margen = (o) => Object.values(NIVELES).find(q => q.op.direccion === o.direccion)?.op.salva ?? 2;
@@ -22,7 +23,7 @@ function lee() {
 }
 export function carga() {
   const o = porDefecto(); try { const g = lee(); if (g) { for (const k in o) if (typeof g[k] === typeof o[k]) o[k] = g[k]; if (typeof g.salva !== 'number') o.salva = margen(o); } } catch { /* sin memoria local */ }
-  for (const a of AJUSTES) o[a.id] = Math.max(a.min, Math.min(a.max, Math.round(o[a.id]) || 0)); o.salva = Math.max(0, Math.min(3, Math.round(o.salva) || 0)); if (!MOTOS[o.moto]) o.moto = DE_SERIE; return o;
+  for (const a of AJUSTES) o[a.id] = Math.max(a.min, Math.min(a.max, Math.round(o[a.id]) || 0)); o.salva = Math.max(0, Math.min(3, Math.round(o.salva) || 0)); if (!MOTOS[o.moto]) o.moto = DE_SERIE; if (!CIRCUITOS[o.circuito]) o.circuito = PRIMERO; return o;
 }
 /** Decoración de cada moto. La de la primera sigue en «colores», donde la guardaban las versiones con una sola moto. */
 export const colorDe = (o, id = o.moto) => (id === DE_SERIE ? o.colores : o.pinturas?.[id] ?? MOTOS[id].colores ?? o.colores);

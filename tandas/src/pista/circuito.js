@@ -305,7 +305,7 @@ export class Circuito {
     // remuestreo cada 3 m
     const o = [q[0]]; let resto = 3;
     for (let i = 0; i + 1 < q.length; i++) { let a = q[i]; const b = q[i + 1]; let L = Math.hypot(b[0] - a[0], b[1] - a[1]); while (L >= resto && L > 0) { const t = resto / L; a = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; o.push(a); L -= resto; resto = 3; } resto -= L; }
-    this.pit = o; this.anchoPit = 4.2;
+    this.pit = o; this.anchoPit = this.datos.boxes?.ancho ?? 4.2;
   }
 
   /** Lista de curvas (para el HUD, los carteles de frenada y los sectores). */

@@ -302,7 +302,7 @@ def main():
     pend = np.gradient(np.r_[z[-2:], z, z[:2]], h)[2:-2]
     print(f"  desnivel {z.max() - z.min():.1f} m, pendiente máx. {100 * pend.max():.1f} % / {100 * pend.min():.1f} %")
     bank = -cfg["peralte_max"] * np.tanh(curvatura(X, h, 12) * 55)  # >0 = baja hacia la derecha
-    race = trazada(X, h, cfg["ancho"])
+    race = trazada(X, h, cfg["ancho"], cfg.get("margen", 1.0))
     xr = X + race[:, None] * np.column_stack([-np.gradient(X[:, 1]), np.gradient(X[:, 0])]) / h
     kr = curvatura(xr, h, 4)
     print(f"  trazada: radio mínimo {1 / abs(kr).max():.1f} m")

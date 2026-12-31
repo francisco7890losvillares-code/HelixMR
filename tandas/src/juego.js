@@ -17,6 +17,7 @@ import { LIMITE } from './pista/box.js';
 import { Moto } from './fisica/moto.js';
 import { cambioAutomatico } from './fisica/cambio.js';
 import { MOTOS } from './motos/catalogo.js';
+import { CIRCUITOS } from './circuitos/catalogo.js';
 import { Asistente } from './asistente.js';
 import { Entrada } from './entrada.js';
 import { Crono, mmss, signo } from './crono.js';
@@ -38,13 +39,11 @@ const turno = () => new Promise(r => { let h = 0; const f = () => { if (!h++) r(
 class Juego {
   async carga(av) {
     this.op = carga(); this.cal = calidad(this.op); const lienzo = $('#lienzo'); this.r = crearRender(lienzo, this.cal); this.lienzo = lienzo;
-    av(72, 'Trazando el circuito'); await turno(); const c = this.c = new Circuito(await json('almeria'));
-    av(76, 'Levantando el terreno'); await turno(); const img = {}; for (const k of ['asfalto', 'asfaltoN', 'tierra', 'tierraN', 'grava', 'gravaN', 'cerca', 'lejos', 'plantas']) img[k] = await imagen(k);
+    av(72, 'Trazando el circuito'); await turno(); const img = this.img = {}; for (const k of ['asfalto', 'asfaltoN', 'tierra', 'tierraN', 'grava', 'gravaN', 'plantas']) img[k] = await imagen(k);
     try { await Promise.race([Promise.all(['500', '700', '800', 'italic 800'].map(q => document.fonts.load(`${q} 40px "Saira Condensed"`))), new Promise(r => setTimeout(r, 1500))]); } catch { /* con la letra del sistema */ }   // antes de dibujar carteles y neumáticos
-    const e = this.escena = new THREE.Scene(); crearCielo(e, this.r); this.sol = crearSol(e, this.cal, new THREE.Vector3(560, 0, 128), 760); this.esc = await crearEscenario(e, c, img, { ...this.cal, plantas: 1 });
-    av(88, 'Preparando la moto'); await turno(); this.modelos = {}; this.velo = new THREE.MeshStandardMaterial({ color: 0x9fd2ff, emissive: 0x1d3a55, roughness: .5, alphaHash: true, opacity: .52 }); this.hud = new Hud(c); this.sonido = new Sonido(); await this.monta(this.op.moto);
-    this.choques = new Choques(c, this.esc.obstaculos); this.cams = new Camaras(c, this.esc.altura); try { this.cams.calma = matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { /* sin preferencia */ }
-    this.par = new Particulas(e); this.marcas = new Marcas(e); this.linea = new Linea(e, c, this.A.guia); this.penumbra = new Penumbra(e); this.visera = new Visera(e);
+    const e = this.escena = new THREE.Scene(); crearCielo(e, this.r); this.sol = crearSol(e, this.cal); av(76, 'Levantando el terreno'); await turno(); await this.traza(this.op.circuito);
+    av(88, 'Preparando la moto'); await turno(); this.modelos = {}; this.velo = new THREE.MeshStandardMaterial({ color: 0x9fd2ff, emissive: 0x1d3a55, roughness: .5, alphaHash: true, opacity: .52 }); this.sonido = new Sonido(); await this.monta(this.op.moto); try { this.cams.calma = matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { /* sin preferencia */ }
+    this.par = new Particulas(e); this.marcas = new Marcas(e); this.penumbra = new Penumbra(e); this.visera = new Visera(e);
     this.ctl = { gas: 0, frenoDel: 0, frenoTras: 0, lean: 0 }; this.pos = { s: 0, d: 0, i: 0 }; this.acu = 0; this.ms = 0; this.t = 0; this.estado = 'menu'; this.pausado = false; this.escala = 1; this.pose = () => this._pose();
     this.entrada = new Entrada((a) => this.pulsa(a), this.op); this.entrada.tactil($('#tactil')); for (const b of document.querySelectorAll('#tactil [data-a]')) b.addEventListener('click', () => this.pulsa(b.dataset.a));
     this.aplica(); this.menu = new Menu(this); this.tamano(); this.parrilla();
@@ -52,6 +51,19 @@ class Juego {
     addEventListener('resize', () => this.tamano()); document.addEventListener('visibilitychange', () => { if (document.hidden && this.estado === 'pista') this.pausa(); });
     addEventListener('pointerdown', (q) => { if (q.pointerType === 'touch' && this.estado === 'pista') this.tactil(true); }); addEventListener('keydown', () => { if (this.estado === 'pista' && this.entrada.modo === 'teclado') this.tactil(false); }); lienzo.addEventListener('click', () => { if (this.estado === 'demo' && this.tEst > 1) this.alMenu(); }); this.gira(lienzo);
     lienzo.addEventListener('webglcontextlost', (q) => { q.preventDefault(); if (this.estado === 'pista') this.pausa(); }); this.menu.muestra(true);
+  }
+
+  // ------------------------------------------------------------------ circuitos
+  /** Levanta un circuito: el trazado, su paisaje y todo lo que mira hacia él. Lo que depende también de la moto lo hace empareja(). */
+  async traza(id) {
+    const P = this.pistas ??= {}, q = P[id] ??= { c: new Circuito(await json(id)), cerca: await imagen(id + '-cerca'), lejos: await imagen(id + '-lejos') }, c = this.c = q.c; this.lugar = CIRCUITOS[id]; this.esc?.retira(); this._pl = false;
+    this.esc = await crearEscenario(this.escena, id, c, { ...this.img, cerca: q.cerca, lejos: q.lejos }, { ...this.cal, plantas: 1 }); const [x, y, medio] = this.esc.sol; this.sol.enfoca(new THREE.Vector3(x, 0, -y), medio);
+    this.choques = new Choques(c, this.esc.obstaculos); if (this.hud) { this.hud.circuito(c); this.cams.circuito(c, this.esc.altura); this.marcas.borra(); } else { this.hud = new Hud(c); this.cams = new Camaras(c, this.esc.altura); }
+  }
+  /** Lo que depende de la moto y del circuito a la vez: ayudas, piloto automático, línea de trazada y cronómetro, que guarda un récord para cada pareja. */
+  empareja() {
+    const { c, m, ficha: f } = this; this.A = new Asistente(c, m); this.auto = new Autopiloto(c, m, 0.97); if (this.linea?.c === c) this.linea.velocidades(this.A.guia); else { this.linea?.retira(); this.linea = new Linea(this.escena, c, this.A.guia); }
+    this.crono = new Crono(c.L, `tandas-${c.id}-${f.id}-2`); this.cronoDemo = new Crono(c.L, null); this.fallo = undefined;
   }
 
   // ------------------------------------------------------------------ motos
@@ -62,9 +74,9 @@ class Juego {
   }
   /** Pone la moto en el juego: su física, sus ayudas, su cronómetro, su sonido y su modelo, con el del fantasma. */
   async monta(id) {
-    const f = MOTOS[id], { c, escena: e, M: M0, F: F0 } = this, A = await this.modelo(id), B = await this.modelo('piloto'), M = new Moto3D(f, A, B, { aniso: this.cal.aniso, sombra: true, fino: this.cal.fino, colores: colorDe(this.op, id) }), F = new Moto3D(f, A, B, { fantasma: this.velo }); F.raiz.visible = false; M0?.retira(); F0?.retira(); e.add(M.raiz, F.raiz);
+    const f = MOTOS[id], { escena: e, M: M0, F: F0 } = this, A = await this.modelo(id), B = await this.modelo('piloto'), M = new Moto3D(f, A, B, { aniso: this.cal.aniso, sombra: true, fino: this.cal.fino, colores: colorDe(this.op, id) }), F = new Moto3D(f, A, B, { fantasma: this.velo }); F.raiz.visible = false; M0?.retira(); F0?.retira(); e.add(M.raiz, F.raiz);
     this.ficha = f; this.M = M; this.F = F; this.mF = { q: [1, 0, 0, 0], p: [0, 0, 0], u: new Float64Array(11), delta: 0, zf: f.susp.del.estatico, zc: 0, th: 0, del: { giro: 0 }, tras: { giro: 0 }, gasEf: 0, frenoDelEf: 0, frenoTrasEf: 0, embrague: 1, ax: 0, cuerpo: [0, 0, 0], acople: 0, lean: 0, vel: 30 };
-    this.m = new Moto(f, reglajeDe(this.op, id)); this.A = new Asistente(c, this.m); this.auto = new Autopiloto(c, this.m, 0.97); this.linea?.velocidades(this.A.guia); this.crono = new Crono(c.L, `tandas-almeria-${id}-2`); this.cronoDemo = new Crono(c.L, null); this.hud.moto(this.m.f); this.sonido.moto(f); M.calza(this.m.f);
+    this.m = new Moto(f, reglajeDe(this.op, id)); this.empareja(); this.hud.moto(this.m.f); this.sonido.moto(f); M.calza(this.m.f);
   }
   /** ¿Hay cambios en la puesta a punto que la moto aún no lleva puestos? */
   /** La salida del box en marcha, o null si ya se está en la pista. */
@@ -76,15 +88,18 @@ class Juego {
   reglado() { if (this.estado === 'menu') { if (this.pendiente) { this.calibra(); this.parrilla(); } } else if (this.enGaraje) { if (this.pendiente) this.enBox(); } else this.menu.box(); }
   /** Parada dentro del garaje, sin haber salido aún: ahí se le puede tocar todo. */
   get enGaraje() { const p = this.m.p; return this.estado === 'pista' && !!this.salida && this.m.vel < .5 && this.c.box.local(p[0], p[1])[1] > .5; }
-  /** Elige moto en el menú. La primera vez hay que leer su modelo: mientras, la pantalla se funde. */
-  eligeMoto(id) {
-    this.op.moto = id; guarda(this.op); this.menu.pinta(); return this.cambio ??= (async () => {
-      const f = $('#fundido'); f.className = 'on'; await new Promise(r => setTimeout(r, 190)); try { while (this.ficha.id !== this.op.moto) { await turno(); await this.monta(this.op.moto); } this.aplica(); if (this.vit) { this.vit = null; this.vitrina(true); } else this.parrilla(); this.menu.pinta(); this.dibuja(.016); } finally { this.cambio = null; f.className = ''; }
+  eligeMoto(id) { this.op.moto = id; return this.releva(); }
+  eligeCircuito(id) { this.op.circuito = id; return this.releva(); }
+  /** Pone la moto y el circuito elegidos en el menú. Hay que leer un modelo o levantar un paisaje entero: mientras, la pantalla se funde. */
+  releva() {
+    guarda(this.op); this.menu.pinta(); return this.cambio ??= (async () => {
+      const f = $('#fundido'), o = this.op, otro = () => o.circuito !== this.c.id; f.textContent = otro() ? `Levantando el ${CIRCUITOS[o.circuito].nombre}…` : ''; f.className = 'on'; await new Promise(r => setTimeout(r, 190));
+      try { while (otro() || this.ficha.id !== o.moto) { await turno(); if (otro()) { await this.traza(o.circuito); if (this.ficha.id === o.moto) this.empareja(); } if (this.ficha.id !== o.moto) await this.monta(o.moto); await this.compila(); } this.aplica(); if (this.vit) { this.vit = null; this.vitrina(true); } else this.parrilla(); this.menu.pinta(); this.dibuja(.016); } finally { this.cambio = null; f.className = ''; }
     })();
   }
 
   /** Prepara los programas gráficos antes de dibujar: a la vez y sin congelar la página, que en Windows tardan. */
-  async compila(av) {
+  async compila(av = () => { }) {
     av(90, 'Encendiendo el motor'); await turno(); let fin = false; const t0 = performance.now(), P = this.r.info.programs, espera = this.r.compileAsync(this.escena, this.cams.cam).catch(() => { }).then(() => { fin = true; });
     while (!fin && performance.now() - t0 < 30000) { av(90 + 9 * P.filter(q => q.isReady()).length / Math.max(1, P.length), 'Encendiendo el motor'); await Promise.race([espera, new Promise(r => setTimeout(r, 80))]); }
     this.compilados = P.length;
@@ -268,7 +283,7 @@ class Juego {
     { const i = this.pos.i, u = m.u, e = menu || cams.calma ? 0 : 1 / 170; MOVIDO.value.set((u[0] * c.tx[i] + u[1] * c.ty[i]) * e, (u[1] * c.tx[i] - u[0] * c.ty[i]) * e, u[0] * e, u[1] * e); }
     { const B = c.box, [t, e] = B.local(m.p[0], m.p[1]), k = t > B.t0 - .5 && t < B.t1 + .5 ? suave(-1.8, 1.2, e) : 0; INTERIOR.value.set(1 - .14 * k, 1 - .18 * k, 1 - .28 * k); this.penumbra.actualiza(m, .42 + .30 * k); }          // dentro del garaje llega menos cielo
     this.fantasma(); this.sol.sigue(new THREE.Vector3(m.p[0], m.p[2] - .1, -m.p[1])); const h = this.lienzo.height; this.par.actualiza(quieto ? 0 : dt, h, cam.fov); this.marcas.actualiza(); this.linea.actualiza(this.pos.s, m.vel / this.A.guia.ritmo, !menu && this.op.linea && !m.caida && this.estado === 'pista'); this.visera.actualiza(dt, id === 'casco' && !m.caida, cam, m);
-    if ((this.tCu = (this.tCu ?? 1) + dt) > (dentroCasco ? .045 : .3)) { this.tCu = 0; const k = this.reloj; M.cuadro.pinta({ rpm: menu ? 0 : m.rpm, marcha: menu || (m.vel < .5 && m.gasEf < .05) ? 0 : m.marcha, kmh: Math.abs(m.vel) * 3.6, tiempo: k.corriendo ? mmss(k.t) : 'Almería', mejor: k.mejor ? mmss(k.mejor.t) : '', gas: m.gasEf, freno: m.frenoDelEf, ay: m.ayudas, ajuste: this.op.ajuste, toca: this.tV < (this.tEl ?? 0), corta: { tc: this.hud.tcOn, abs: this.hud.absOn, cab: this.hud.cabOn } }); }
+    if ((this.tCu = (this.tCu ?? 1) + dt) > (dentroCasco ? .045 : .3)) { this.tCu = 0; const k = this.reloj; M.cuadro.pinta({ rpm: menu ? 0 : m.rpm, marcha: menu || (m.vel < .5 && m.gasEf < .05) ? 0 : m.marcha, kmh: Math.abs(m.vel) * 3.6, tiempo: k.corriendo ? mmss(k.t) : this.lugar.corto, mejor: k.mejor ? mmss(k.mejor.t) : '', gas: m.gasEf, freno: m.frenoDelEf, ay: m.ayudas, ajuste: this.op.ajuste, toca: this.tV < (this.tEl ?? 0), corta: { tc: this.hud.tcOn, abs: this.hud.absOn, cab: this.hud.cabOn } }); }
     if (!menu) { this.hud.actualiza(m, this.reloj, this.pos.s, this.op, this.fan); this.hud.apura(this.apuro, m.aguante); } this.r.render(this.escena, cam);
     const dd = Math.hypot(cam.position.x - m.p[0], cam.position.y - m.p[2], cam.position.z + m.p[1]), vr = this.dAnt !== undefined && dt > 0 && this.idAnt === cams.iTV ? clamp((dd - this.dAnt) / dt, -90, 90) : 0; this.dAnt = dd; this.idAnt = cams.iTV; this.sonido.actualiza(dt, m, { cam: id, d: dd, vr, activo: !quieto && !document.hidden });
   }

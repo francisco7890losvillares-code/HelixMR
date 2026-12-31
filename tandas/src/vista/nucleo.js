@@ -43,16 +43,17 @@ export function crearRender(lienzo, calidad) {
   return r;
 }
 
-/** Sol con sus dos sombras. fija(): se dibuja una vez; sigue(p): la de la moto, cada fotograma. */
-export function crearSol(escena, calidad, centro, medio) {
+/** Sol con sus dos sombras. La fija, la del circuito, se dibuja una vez, al enfocarla en él (centro y mitad del cuadrado que abarca); la otra sigue a la moto en cada fotograma. */
+export function crearSol(escena, calidad) {
   const luz = (capa, tam, mitad, sesgo, normal) => {
     const l = new THREE.DirectionalLight(new THREE.Color(1.0, 0.925, 0.80), capa === 1 ? 5.2 : 0); l.castShadow = calidad.sombras > 0;
     l.shadow.mapSize.set(tam, tam); const c = l.shadow.camera; c.left = c.bottom = -mitad; c.right = c.top = mitad; c.near = 1; c.far = capa === 1 ? 2600 : 60; c.layers.set(capa);
     l.shadow.bias = sesgo; l.shadow.normalBias = normal; escena.add(l, l.target); return l;
   };
-  const fija = luz(1, calidad.sombras > 1 ? 4096 : 2048, medio, -0.0009, 0.35), movil = luz(2, calidad.sombras > 1 ? 2048 : 1024, 3.4, -0.0006, 0.012);
-  fija.target.position.copy(centro); fija.position.copy(centro).addScaledVector(SOL, 1300); fija.shadow.autoUpdate = false; fija.shadow.needsUpdate = true; movil.shadow.radius = 2.0; fija.shadow.radius = 1.2;
-  return { fija, movil, sigue(p) { movil.target.position.copy(p); movil.position.copy(p).addScaledVector(SOL, 30); movil.target.updateMatrixWorld(); movil.updateMatrixWorld(); } };
+  const fija = luz(1, calidad.sombras > 1 ? 4096 : 2048, 500, -0.0009, 0.35), movil = luz(2, calidad.sombras > 1 ? 2048 : 1024, 3.4, -0.0006, 0.012);
+  fija.shadow.autoUpdate = false; movil.shadow.radius = 2.0; fija.shadow.radius = 1.2;
+  const enfoca = (centro, medio) => { const c = fija.shadow.camera; c.left = c.bottom = -medio; c.right = c.top = medio; c.updateProjectionMatrix(); fija.target.position.copy(centro); fija.position.copy(centro).addScaledVector(SOL, 1300); fija.target.updateMatrixWorld(); fija.updateMatrixWorld(); fija.shadow.needsUpdate = true; };
+  return { fija, movil, enfoca, sigue(p) { movil.target.position.copy(p); movil.position.copy(p).addScaledVector(SOL, 30); movil.target.updateMatrixWorld(); movil.updateMatrixWorld(); } };
 }
 
 const datosURL = (d) => { if (d instanceof Blob) return d; if (typeof d !== 'string') return new Blob([d]); const i = d.indexOf(','), b = atob(d.slice(i + 1)), a = new Uint8Array(b.length); for (let k = 0; k < b.length; k++) a[k] = b.charCodeAt(k); return new Blob([a], { type: d.slice(5, d.indexOf(';')) }); };

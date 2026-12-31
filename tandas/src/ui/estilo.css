@@ -114,7 +114,7 @@ input[type=range]{width:100%;height:44px;accent-color:var(--lima)}
 .tac #e-dice{right:auto;left:50%;transform:translateX(-50%);text-align:center}
 .zurdo #t-manillar{left:auto;right:0}.zurdo #t-base{left:calc(100% - 112px)}.zurdo #t-gas{right:auto;left:max(18px,env(safe-area-inset-left))}.zurdo #t-freno{right:auto;left:calc(max(18px,env(safe-area-inset-left)) + clamp(76px,12vw,112px) + 14px)}.zurdo #t-elec{right:auto;left:max(18px,env(safe-area-inset-left))}
 
-#fundido{position:fixed;inset:0;background:#0a0c0a;opacity:0;pointer-events:none;transition:opacity .18s}#fundido.on{opacity:1}
+#fundido{position:fixed;inset:0;background:#0a0c0a;opacity:0;pointer-events:none;transition:opacity .18s;display:grid;place-items:center;color:var(--gris);font-size:20px}#fundido.on{opacity:1}
 #carga{position:fixed;inset:0;background:var(--tinta);display:grid;align-items:end;padding:max(28px,7vw);z-index:9;transition:opacity .5s}#carga.fin{opacity:0;pointer-events:none}#carga h1{font-size:clamp(72px,17vw,200px)}#carga p{color:var(--gris);font-size:20px;margin-top:14px}#barra{height:8px;background:rgba(244,243,236,.14);margin-top:26px;width:min(720px,100%)}#barra i{display:block;height:100%;width:2%;background:var(--lima);transition:width .2s}
 
 @media (max-height:560px){.dentro{justify-content:flex-start;gap:10px}h1{font-size:46px}#menu{width:min(560px,60vw)}.acciones button{min-height:48px}#t-nivel{min-height:0}}
