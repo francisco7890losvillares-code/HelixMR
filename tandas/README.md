@@ -1,6 +1,6 @@
 # Tandas
 
-Juego de motos en circuito para el navegador, con física medianamente realista: dos motos, la **Kawasaki Ninja ZX-6R (636)** y la **ZX-6R Cup de 2004**, y dos circuitos, el de **Almería** y el **Circuit d’Alcarràs**.
+Juego de motos en circuito para el navegador, con física medianamente realista: tres motos, la **Kawasaki Ninja ZX-6R (636)**, la **ZX-6R Cup de 2004** y la **Honda CBR1000RR de 2005** en versión Superbikes, y dos circuitos, el de **Almería** y el **Circuit d’Alcarràs**.
 
 ## Jugar
 
@@ -102,16 +102,19 @@ Lo que hace cada nivel, medido con `pruebas/electronica.mjs` con el margen antes
 
 Cifras medidas con `pruebas/banco.mjs`:
 
-| | ZX-6R | ZX-6R Cup |
-|---|---|---|
-| 0 a 100 km/h | 3,6 s | 3,3 s |
-| 0 a 200 km/h | 9,6 s | 8,4 s |
-| Velocidad punta | 255 km/h | 265 km/h |
-| Frenada de 99 a 0 km/h | 38,2 m, con la horquilla hundida 117 mm | 38,3 m, con la horquilla hundida 94 mm |
-| Curva sostenida a 50° | 1,15 g | 1,14 g |
-| Mejor vuelta del piloto automático en Almería | 1:53,0 | 1:52,3 |
+| | ZX-6R | ZX-6R Cup | CBR1000RR |
+|---|---|---|---|
+| 0 a 100 km/h | 3,6 s | 3,3 s | 3,2 s |
+| 0 a 200 km/h | 9,6 s | 8,4 s | 6,7 s |
+| Velocidad punta | 255 km/h | 265 km/h | 310 km/h |
+| Frenada de 99 a 0 km/h | 38,2 m | 38,3 m | 37,6 m |
+| Horquilla hundida al frenar | 117 mm | 94 mm | 105 mm |
+| Curva sostenida a 50° | 1,15 g | 1,14 g | 1,12 g |
+| Mejor vuelta del piloto automático en Almería | 1:53,0 | 1:52,3 | 1:52,8 |
 
-De la ZX-6R, lo que Kawasaki no publica (inercias, muelles, rigidez y agarre de la goma) está **estimado** con valores habituales en una supersport de 600. Los números de la ZX-6R Cup son los de su mod para GP Bikes.
+El piloto automático usa el mismo margen de agarre con todas y apenas aprovecha los 197 CV de la Honda.
+
+De la ZX-6R, lo que Kawasaki no publica (inercias, muelles, rigidez y agarre de la goma) está **estimado** con valores habituales en una supersport de 600. Los números de la ZX-6R Cup y de la CBR1000RR son los de sus mods para GP Bikes.
 
 ## Construir
 
@@ -121,6 +124,8 @@ Hace falta Node 20 o posterior.
 npm install
 node herramientas/construye.mjs      # deja el juego en dist/tandas.html
 ```
+
+Deja además `dist/web/`, la versión para servir por internet: `index.html` lleva las dos Kawasaki y cada moto de más va aparte, en `motos/`, y se baja al elegirla. Esa carpeta no se guarda en el repositorio. `dist/tandas.html` lleva todo dentro.
 
 ## Probar
 
@@ -136,11 +141,12 @@ node pruebas/box.mjs                 # salida del garaje hasta la primera curva,
 node pruebas/pista.mjs               # superficies, pianos, escapatorias y protecciones
 node pruebas/malla.mjs               # geometría del circuito
 node pruebas/navegador.mjs controles # el juego entero en un navegador; hace falta Playwright
+node pruebas/navegador.mjs aparte    # la versión web: motos que se bajan aparte, con la red fallando a propósito
 ```
 
-Las de física usan la ZX-6R en Almería; con `MOTO=zx6rcup` delante, la ZX-6R Cup, y con `PISTA=alcarras`, el Circuit d’Alcarràs. En `teclado.mjs` y `box.mjs`, `REG='{"goma":"blando","pd":4}'` cambia la puesta a punto, con los nombres de `src/fisica/reglaje.js`.
+Las de física usan la ZX-6R en Almería; con `MOTO=zx6rcup` o `MOTO=cbr1000rr05` delante, otra moto, y con `PISTA=alcarras`, el Circuit d’Alcarràs. En `teclado.mjs` y `box.mjs`, `REG='{"goma":"blando","pd":4}'` cambia la puesta a punto, con los nombres de `src/fisica/reglaje.js`.
 
-`navegador.mjs` tiene once pruebas: `teclado`, `controles` (reasignar teclas y botones), `mando` (con uno simulado), `tactil`, `moto` (expositor y colores), `motos` (elegir moto), `circuitos` (cambiar de circuito), `box` (salir del garaje, vuelta lanzada y volver), `taller` (puesta a punto), `caidas` (margen, avisos y vuelta a la pista) y `marco` (el juego dentro de otra página).
+`navegador.mjs` tiene doce pruebas: `teclado`, `controles` (reasignar teclas y botones), `mando` (con uno simulado), `tactil`, `moto` (expositor y colores), `motos` (elegir moto), `circuitos` (cambiar de circuito), `box` (salir del garaje, vuelta lanzada y volver), `taller` (puesta a punto), `caidas` (margen, avisos y vuelta a la pista) `marco` (el juego dentro de otra página) y `aparte` (las motos que se bajan al elegirlas).
 
 ## Carpetas
 
@@ -157,14 +163,16 @@ Las de física usan la ZX-6R en Almería; con `MOTO=zx6rcup` delante, la ZX-6R C
 | `src/controles.js`, `src/entrada.js` | qué tecla o botón hace cada cosa; lectura de teclado, mando y pantalla táctil |
 | `src/descarga.js` | botón «Descargar el juego» cuando se juega como artefacto de Claude |
 | `herramientas/circuito/` | descarga los datos abiertos de un circuito real y lo construye |
-| `herramientas/modelos/` | modelos 3D hechos por código con Blender (`bpy`): `zx6r.py` y `zx6rcup.py` montan cada moto, con su carrocería y con la mecánica y el puesto de mando que comparten; `hojas.py` curva las chapas de la Cup a partir de sus piezas planas; `piloto.py` hace el piloto, con el dorsal de cada moto |
+| `herramientas/modelos/` | modelos 3D hechos por código con Blender (`bpy`): `zx6r.py` y `zx6rcup.py` montan cada moto, con su carrocería y con la mecánica y el puesto de mando que comparten; `hojas.py` curva las chapas de la Cup a partir de sus piezas planas; `piloto.py` hace el piloto, con el dorsal de cada moto. `superbikes.py` tiene lo que comparten las Superbikes, `carena.py` sus herramientas de carrocería y `cbr1000rr.py` lo propio de la Honda |
+| `herramientas/adelgaza.mjs` | quita vértices repetidos y comprime los modelos |
 | `herramientas/texturas/`, `herramientas/fuentes/` | suelos, vegetación y cifras del marcador |
 
-**Otra moto** necesita una ficha como `src/motos/zx6r.js`, un modelo como el que hace `herramientas/modelos/zx6r.py` (en `datos/motos/`) y una línea en `src/motos/catalogo.js`. **Otro circuito** necesita una configuración como `herramientas/circuito/alcarras.json` (los pasos están al principio de `descargar.py` y `construir.py`), un paisaje como `src/vista/paisajes/alcarras.js` y una línea en `src/circuitos/catalogo.js`, en `src/vista/escenario.js` y en `herramientas/construye.mjs`.
+**Otra moto** necesita una ficha como `src/motos/zx6r.js`, un modelo como el que hace `herramientas/modelos/zx6r.py` (en `datos/motos/`; en `.tnd`, ya comprimido, se baja aparte) y una línea en `src/motos/catalogo.js`. **Otro circuito** necesita una configuración como `herramientas/circuito/alcarras.json` (los pasos están al principio de `descargar.py` y `construir.py`), un paisaje como `src/vista/paisajes/alcarras.js` y una línea en `src/circuitos/catalogo.js`, en `src/vista/escenario.js` y en `herramientas/construye.mjs`.
 
 ## Datos y licencias
 
 - **ZX-6R Cup 2004**: basada en el mod «ZX6R CUP V0.1» de X1mk_Z3 para GP Bikes. De él salen los números de su ficha y su aspecto; el modelo, los dibujos y el sonido se han hecho de nuevo, y aquí no hay ningún archivo suyo.
+- **Honda CBR1000RR 2005**: los números de su ficha salen del mod «Superbikes v0.4» de Javiliyors para GP Bikes. Su aspecto se ha hecho midiendo fotografías de la moto real; aquí no hay ningún archivo del mod ni ninguna foto.
 - **Circuit d’Alcarràs**: los bordes de la pista, los pianos, la grava, los muros y los boxes están medidos en el mod «Circuito Alcarras V2» de JCS726 para GP Bikes. El trazado y el relieve salen de los datos abiertos de abajo, y aquí no hay ningún archivo del mod.
 - **Trazado, edificios y caminos**: © colaboradores de OpenStreetMap, licencia ODbL. `datos/almeria.json` y `datos/alcarras.json` son bases de datos derivadas y se distribuyen con la misma licencia.
 - **Relieve**: Copernicus DEM GLO-30, © DLR e.V. 2010-2014 y © Airbus Defence and Space GmbH 2014-2018, proporcionado en el marco de COPERNICUS por la Unión Europea y la ESA; todos los derechos reservados.
@@ -174,4 +182,4 @@ Las de física usan la ZX-6R en Almería; con `MOTO=zx6rcup` delante, la ZX-6R C
 
 En Almería, el ancho exacto de la pista, los pianos y las escapatorias son una aproximación: no salen de una medición. Los modelos, las texturas y los sonidos están hechos para este juego y los anunciantes del muro son inventados.
 
-Proyecto de aficionado, sin relación con Kawasaki, con el Circuito de Almería ni con el Circuit d’Alcarràs. Las marcas pertenecen a sus dueños.
+Proyecto de aficionado, sin relación con las marcas de las motos, con el Circuito de Almería ni con el Circuit d’Alcarràs. Las marcas pertenecen a sus dueños.

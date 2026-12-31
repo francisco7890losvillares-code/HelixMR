@@ -121,7 +121,7 @@ def nodos(B, solo=()):
     if hasattr(B, 'propulsor'): pon('motor', B.propulsor)      # las que no llevan el cuatro en línea de todas
     pon('direccion', lambda: direccion(B.HORQUILLA, B.TIJA, False), padre='giro'); pon('punoIzq', lambda: puno(1), padre='giro'); pon('punoDer', lambda: puno(-1), padre='giro', pivote=tuple(G.PUNO(-1, .3)))
     pon('manetaIzq', lambda: maneta(1), padre='giro', pivote=eje_maneta(1)); pon('manetaDer', lambda: maneta(-1), padre='giro', pivote=eje_maneta(-1))
-    pon('botella', lambda: botella(G.disco, B.PINZA, lambda o: B.guardabarros()), padre='desliza'); pon('basculante', B.basculante, padre='brazo'); pon('cadena', lambda: cadena(G.pinon, .0382, (0, G.EJE_T[2]), .1012), padre='brazo')
+    pon('botella', lambda: botella(G.disco, B.PINZA, lambda o: B.guardabarros().mueve(*D)), padre='desliza'); pon('basculante', B.basculante, padre='brazo'); pon('cadena', lambda: cadena(G.pinon, .0382, (0, G.EJE_T[2]), .1012), padre='brazo')
     pon('pantalla', lambda: al_cuadro(pantalla(), G), uv=1.0, grupo='pantalla'); pon('cristales', lambda: B.cristales().mueve(*D), grupo='cristal'); return N
 
 

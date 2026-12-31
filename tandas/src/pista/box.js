@@ -48,7 +48,7 @@ export class Box {
     for (let i = 0; i < n; i++) { const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1), h = Math.hypot(X[b] - X[a], Y[b] - Y[a]); TX[i] = (X[b] - X[a]) / h; TY[i] = (Y[b] - Y[a]) / h; }
     for (let i = 0; i < n; i++) { const a = Math.max(0, i - 2), b = Math.min(n - 1, i + 2); K[i] = (TX[a] * TY[b] - TY[a] * TX[b]) / (b - a); c.proyectar(X[i], Y[i], o, c.cercano(X[i], Y[i])); S[i] = o.s; }
     this.enCarril = Math.round(DENTRO - .65 - ec - GIRO + GIRO * Math.PI / 2) + 3; this.libre = S.findIndex((s, i) => i > this.enCarril && s > SALE && s < c.L / 2); this.fin = S.findIndex((s, i) => i > this.libre && s >= FIN);
-    for (let i = 0; i < n; i++) V[i] = Math.min(i < this.libre ? LIMITE : 60, Math.sqrt((i < this.libre ? 2.1 : 6) / (Math.abs(K[i]) + 1e-4))); for (let i = n - 2; i >= 0; i--) V[i] = Math.min(V[i], Math.sqrt(V[i + 1] ** 2 + 5)); for (let i = 1; i < n; i++) V[i] = Math.min(V[i], Math.sqrt(V[i - 1] ** 2 + (i < this.libre ? 5 : 14)));
+    for (let i = 0; i < n; i++) V[i] = Math.min(i < this.libre ? LIMITE : 60, Math.sqrt((i < this.libre ? 1.8 : 6) / (Math.abs(K[i]) + 1e-4))); for (let i = n - 2; i >= 0; i--) V[i] = Math.min(V[i], Math.sqrt(V[i + 1] ** 2 + 5)); for (let i = 1; i < n; i++) V[i] = Math.min(V[i], Math.sqrt(V[i - 1] ** 2 + (i < this.libre ? 5 : 14)));
   }
 }
 
