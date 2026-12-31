@@ -100,7 +100,7 @@ function obras(c, O, Q, V) {
     if (B) {
       const w = B.t1 - B.t0, g = alt(...B.punto(B.centro, 0)), rr = Math.atan2(B.uy, B.ux), m = B.punto(B.centro, B.fondo / 2); O.caja(m[0], m[1], g + ALTO, w + .02, B.fondo, z + 3.9 - g - ALTO, rr, '#cfccc3', '#a29e93');
       for (const [t, l, h0, h1] of [[B.t0 - .10, .20, -.3, ALTO + .16], [B.t1 + .10, .20, -.3, ALTO + .16], [B.centro, w + .02, ALTO, ALTO + .16]]) { const p = B.punto(t, -.05); O.caja(p[0], p[1], g + h0, l, .16, h1 - h0, rr, '#23282a'); }
-      Q.placa(B.punto(B.centro + 2.1, -.10), B.punto(B.centro - 2.1, -.10), g + ALTO + .24, g + ALTO + .24, .52, R.a0);
+      Q.placa(B.punto(B.centro - 2.1, -.10), B.punto(B.centro + 2.1, -.10), g + ALTO + .24, g + ALTO + .24, .52, R.a0);
     } }
   // Naves y edificios del entorno con su planta real
   const alto = { 1: 5.2, 2: 4.6, 3: 3.0, 5: 5.0, 8: 5.0, 9: 5.6, 10: 4.2, 11: 3.6, 12: 4.4, 13: 3.2 };

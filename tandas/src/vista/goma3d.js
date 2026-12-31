@@ -29,16 +29,16 @@ function ranurado(aniso, R) {
 
 /** Slick: liso, con los agujeros para medir el desgaste, el hombro granulado y la banda del color del compuesto en el flanco. */
 function liso(aniso, goma) {
-  const W = 1536, H = 768, marca = 'LEVANTE', tipo = goma.nombre.split(' ')[1].toUpperCase(), pinta = (g, base, hoyo, color, brillo) => {
+  const W = 1024, H = 768, letras = goma.nombre.toUpperCase(), pinta = (g, base, hoyo, color, brillo) => {
     g.fillStyle = base; g.fillRect(0, 0, W, H); if (brillo) banda(g, W, H, BRILLO.map(([a, c]) => [a, c.length > 4 && a > .12 && a < .88 ? '#c4c4c4' : c])); else {
-      banda(g, W, H, [[0, 'rgba(0,0,0,.42)'], [.14, 'rgba(0,0,0,.34)'], [.19, 'rgba(122,116,108,.16)'], [.27, 'rgba(132,122,110,.26)'], [.38, 'rgba(110,106,102,.12)'], [.5, 'rgba(120,116,112,.18)'], [.62, 'rgba(110,106,102,.12)'], [.73, 'rgba(132,122,110,.26)'], [.81, 'rgba(122,116,108,.16)'], [.86, 'rgba(0,0,0,.34)'], [1, 'rgba(0,0,0,.42)']]); rozado(g, W, H, 3600, 11);
-      const r = azar(23); g.lineWidth = 1.4; for (let i = 0; i < 420; i++) { const m = i & 1, y = (m ? .70 + .10 * r() : .20 + .10 * r()) * H, x = r() * W; g.strokeStyle = r() < .5 ? 'rgba(20,18,16,.38)' : 'rgba(190,178,160,.10)'; g.beginPath(); g.moveTo(x, y); g.lineTo(x + 8 + r() * 26, y + r() * 5 - 2.5); g.stroke(); }     // grano del hombro
+      banda(g, W, H, [[0, 'rgba(0,0,0,.42)'], [.14, 'rgba(0,0,0,.34)'], [.19, 'rgba(122,116,108,.16)'], [.27, 'rgba(132,122,110,.26)'], [.38, 'rgba(110,106,102,.12)'], [.5, 'rgba(120,116,112,.18)'], [.62, 'rgba(110,106,102,.12)'], [.73, 'rgba(132,122,110,.26)'], [.81, 'rgba(122,116,108,.16)'], [.86, 'rgba(0,0,0,.34)'], [1, 'rgba(0,0,0,.42)']]); rozado(g, W, H, 2400, 11);
+      const r = azar(23); g.lineWidth = 1.4; for (let i = 0; i < 280; i++) { const m = i & 1, y = (m ? .70 + .10 * r() : .20 + .10 * r()) * H, x = r() * W; g.strokeStyle = r() < .5 ? 'rgba(20,18,16,.38)' : 'rgba(190,178,160,.10)'; g.beginPath(); g.moveTo(x, y); g.lineTo(x + 8 + r() * 26, y + r() * 5 - 2.5); g.stroke(); }     // grano del hombro
     }
-    g.fillStyle = hoyo; for (const [v, d] of [[.31, 0], [.44, .5], [.56, 0], [.69, .5]]) for (let k = 0; k < 3; k++) { g.beginPath(); g.ellipse((k + d + .25) * W / 3, v * H, 5.5, 4, 0, 0, 6.3); g.fill(); }
-    // flancos: letras del fabricante y dos trazos del color del compuesto. Se leen desde fuera, con el pie hacia la llanta
-    for (const l of [0, 1]) { g.save(); if (l) { g.translate(W, 0); g.rotate(Math.PI); g.translate(0, -H); } g.fillStyle = color; g.strokeStyle = color; g.textBaseline = 'middle'; g.textAlign = 'center'; const y = H * (1 - .077); g.font = 'italic 800 47px "Saira Condensed", "Arial Narrow", Arial, sans-serif'; g.save(); g.translate(W * .25, y); g.scale(1.75, 1); g.fillText(marca, 0, 1); g.restore(); g.save(); g.translate(W * .75, y); g.scale(1.5, 1); g.fillText(`SLICK ${tipo}`, 0, 1); g.restore(); g.lineWidth = 9; for (const [a, b] of [[.03, .47], [.53, .97]]) { g.beginPath(); g.moveTo(W * a, H * (1 - .128)); g.lineTo(W * b, H * (1 - .128)); g.stroke(); } g.restore(); }
+    g.fillStyle = hoyo; for (const [v, d] of [[.31, 0], [.44, .5], [.56, 0], [.69, .5]]) for (let k = 0; k < 2; k++) { g.beginPath(); g.ellipse((k + d + .25) * W / 2, v * H, 5, 4, 0, 0, 6.3); g.fill(); }
+    // flancos: el compuesto en su color, entre las letras blancas de la rueda (una cada cuarto de vuelta). Se lee desde fuera, con el pie hacia la llanta
+    for (const l of [0, 1]) { g.save(); if (l) { g.translate(W, 0); g.rotate(Math.PI); g.translate(0, -H); } g.fillStyle = color; g.strokeStyle = color; g.textBaseline = 'middle'; g.textAlign = 'center'; const y = H * (1 - .077); g.font = 'italic 800 50px "Saira Condensed", "Arial Narrow", Arial, sans-serif'; g.save(); g.translate(W * .5, y); g.scale(1.5, 1); g.fillText(letras, 0, 1); g.restore(); g.lineWidth = 11; g.beginPath(); g.moveTo(W * .20, H * (1 - .128)); g.lineTo(W * .80, H * (1 - .128)); g.stroke(); g.restore(); }
   };
-  return [3, lienzoTextura(W, H, g => pinta(g, '#343332', '#0b0b0b', goma.color, false), { repetir: true, aniso }), lienzoTextura(W, H, g => pinta(g, '#c8c8c8', '#ffffff', '#b8b8b8', true), { repetir: true, aniso, srgb: false })];
+  return [4, lienzoTextura(W, H, g => pinta(g, '#343332', '#0b0b0b', goma.color, false), { repetir: true, aniso }), lienzoTextura(W, H, g => pinta(g, '#c8c8c8', '#ffffff', '#b8b8b8', true), { repetir: true, aniso, srgb: false })];
 }
 
 export class Gomas {
@@ -49,9 +49,9 @@ export class Gomas {
       const u = { uForma: { value: 0 }, uPancha: { value: 0 }, uPerfil: { value: new THREE.Vector3(R, A, T) }, uPiso: { value: new THREE.Vector4(0, -1, 0, 9) }, uInterior: INTERIOR }, m = new THREE.MeshStandardMaterial({ roughness: .92, metalness: 0 }); this.u.push(u);
       m.onBeforeCompile = (s) => {
         Object.assign(s.uniforms, u); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uForma, uPancha; uniform vec3 uPerfil; uniform vec4 uPiso;').replace('#include <begin_vertex>', `#include <begin_vertex>
-{ float r = length( position.xy ), w = clamp( ( r - uPerfil.z ) / ( uPerfil.x - uPerfil.z ), 0., 1. ), q = max( 0., 1. - abs( position.z ) / uPerfil.y );
-  r += uForma * ( mix( .009, .014, step( 0., uForma ) ) * q * q - .0035 * ( 1. - q ) * w ); vec3 p = vec3( normalize( position.xy ) * r, position.z * ( 1. - .045 * uForma * w ) );
-  float h = dot( p, uPiso.xyz ) - uPiso.w; p -= uPiso.xyz * max( h, 0. ); p.z += sign( position.z ) * uPancha * exp( min( h, 0. ) * 26. ) * ( 1. - q ) * ( .35 + .65 * w ); transformed = p; }`);
+{ float r = length( position.xy ), w = smoothstep( .4, .85, ( r - uPerfil.z ) / ( uPerfil.x - uPerfil.z ) ), q = max( 0., 1. - abs( position.z ) / uPerfil.y ), b = 1. - pow( min( abs( position.z ) / uPerfil.y, 1. ), 2. );
+  r += uForma * ( mix( .14, .20, step( 0., uForma ) ) * uPerfil.y * b * b - .004 * ( 1. - q ) * w ); vec3 p = vec3( normalize( position.xy ) * r, position.z * ( 1. - .07 * uForma * w ) );
+  float h = dot( p, uPiso.xyz ) - uPiso.w; p -= uPiso.xyz * max( h, 0. ); p.z += sign( position.z ) * uPancha * exp( min( h, 0. ) * 26. ) * ( 1. - q ) * w; transformed = p; }`);
         s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uInterior;').replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= uInterior; reflectedLight.indirectSpecular *= uInterior;');
       }; m.customProgramCacheKey = () => 'goma'; return m;
     });

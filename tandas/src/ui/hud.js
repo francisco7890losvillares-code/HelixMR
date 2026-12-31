@@ -120,11 +120,11 @@ export class Hud {
     const g = this.gom.limpia((f) => this._fondoGomas(f)), N = this.f.neumaticos, S = this.f.susp;
     [[m.del, N.del, m.zf, S.del.recorrido, 14, 43], [m.tras, N.tras, m.zr, S.tras.recorrido, 154, 48]].forEach(([r, p, z, rec, x, W], i) => {
       const n = r.neu, u = r.Fz < 30 ? 0 : n.rho, q = this.perfil[i], fo = Math.round(clamp(n.forma, -1, 1) * 25) / 25, cx = x + 48; if (q.fo !== fo || q.W !== W) { const k = corte(W, fo); Object.assign(q, { fo, W, goma: new Path2D(k.goma) }); }
-      g.save(); g.translate(cx - 100, 93 - 104); g.save(); g.clip(q.goma); const B = [100 - W * 1.1, 100 - .36 * W, 100 + .36 * W, 100 + W * 1.1]; for (let k = 0; k < 3; k++) { g.fillStyle = colorGoma(n.T[k], p.tOpt); g.fillRect(B[k] + (k ? 1 : 0), 28, B[k + 1] - B[k] - (k ? 1 : 0), 78); }
+      g.save(); g.translate(cx, 93); g.scale(.95, .93); g.translate(-100, -104); g.save(); g.clip(q.goma); const B = [100 - W * 1.1, 100 - .36 * W, 100 + .36 * W, 100 + W * 1.1]; for (let k = 0; k < 3; k++) { g.fillStyle = colorGoma(n.T[k], p.tOpt); g.fillRect(B[k] + (k ? 1 : 0), 28, B[k + 1] - B[k] - (k ? 1 : 0), 78); }
       const s = g.createLinearGradient(0, 28, 0, 104); s.addColorStop(0, 'rgba(6,8,6,.62)'); s.addColorStop(.30, 'rgba(6,8,6,.10)'); s.addColorStop(1, 'rgba(6,8,6,0)'); g.fillStyle = s; g.fillRect(100 - W * 1.1, 28, W * 2.2, 78); g.restore();
       // lo que pisa, donde toca por la inclinación y tan ancho como deja la presión
       if (r.Fz > 30) { const c = 100 + clamp(m.lean / .95, -1, 1) * W * .80, a = 11 * n.ef.huella; g.save(); g.beginPath(); g.rect(c - a, 40, 2 * a, 68); g.clip(); g.clip(q.goma); g.strokeStyle = '#ffffff'; g.lineWidth = 9; g.stroke(q.goma); g.restore(); } g.restore();
-      g.fillStyle = '#0b0e0b'; g.textAlign = 'center'; g.font = `800 ${this.px(17, 11.5)}px ${FC}`; for (let k = 0; k < 3; k++) g.fillText(Math.round(n.T[k]), cx + [-.66, 0, .66][k] * W, 63);
+      g.fillStyle = '#0b0e0b'; g.textAlign = 'center'; g.font = `800 ${this.px(17, 11.5)}px ${FC}`; for (let k = 0; k < 3; k++) g.fillText(Math.round(n.T[k]), cx + [-.63, 0, .63][k] * W, 64);
       g.font = `700 ${this.px(15, 11.5)}px ${FC}`; g.fillText(n.bar.toFixed(2).replace('.', ','), cx, 81);
       const k = clamp(z / rec, 0, 1); this.pico[i] = Math.max(k, this.pico[i] - .008); g.fillStyle = k > .94 ? C.rojo : C.papel; g.fillRect(x + 103, 29, 11, 62 * k); g.fillStyle = C.lima; g.fillRect(x + 101, 28 + 62 * this.pico[i], 15, 2.4);
       const f = clamp(u, 0, 1.25) / 1.25; g.fillStyle = u > 1.05 ? C.rojo : u > .82 ? C.ambar : C.lima; g.fillRect(x, 101, 114 * f, 7); g.fillStyle = C.papel; g.fillRect(x + 114 * .8, 99, 1.6, 11);

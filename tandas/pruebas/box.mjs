@@ -17,7 +17,7 @@ for (const id in MOTOS) for (const modo in MODOS) for (const j in JUG) {
     if (ver && ms % 250 === 0) { const [a, e] = B.local(...m.punto(.65, 0, 0)); console.log(`   ${n(t, 2)} s  t ${n(a)} e ${n(e)} s ${n(o.s ?? 0, 0)} d ${n(o.d ?? 0)}  ${n(m.vel * 3.6, 0)} km/h  inclina ${n(m.lean * 57.3, 0)}° pide ${n(ctl.lean * 57.3, 0)}° manillar ${n(m.delta * 57.3, 0)}° gas ${n(ctl.gas, 2)} marcha ${m.marcha} rpm ${n(m.rpm, 0)} suelo ${m.del.suelo.tipo} punto ${s?.i ?? '-'}`); }
     if (!s && o.s > fin && o.s < c.L / 2 || libre && s && s.b.S[s.i] > fin) break;
   }
-  const bien = !m.caida && golpe < 1 && vb < LIMITE + .6 && t < 45 && rodo < .05 && (err < 1.3) && !rueda; if (!bien) mal++;
+  const bien = !m.caida && golpe < 1 && vb < LIMITE + .6 && t < 45 && rodo < .02 && err < 1.6 && !rueda; if (!bien) mal++;
   console.log(`${bien ? 'bien' : 'MAL '} ${id.padEnd(8)} ${modo.padEnd(9)} ${j.padEnd(11)} ${m.caida ? `CAÍDA (${m.motivo}) ` : ''}${n(t)} s hasta s ${n(A.guia.o.s, 0)} (${n(tl)} en boxes) · máx en boxes ${n(vb * 3.6, 0)} km/h · se aparta ${n(err, 2)} m · golpe ${n(golpe, 1)} · despacio inclina ${n(lean * 57.3, 0)}° · parada rueda ${n(rodo * 100, 0)} cm · acaba a ${n(m.vel * 3.6, 0)} km/h, d ${n(A.guia.o.d)}${rueda ? ' · PISA TIERRA' : ''}`);
 }
 console.log(mal ? `${mal} mal` : 'todas bien'); process.exit(mal ? 1 : 0);

@@ -64,11 +64,15 @@ class Juego {
     this.m = new Moto(f, reglajeDe(this.op, id)); this.A = new Asistente(c, this.m); this.auto = new Autopiloto(c, this.m, 0.97); this.linea?.velocidades(this.A.guia); this.crono = new Crono(c.L, `tandas-almeria-${id}-2`); this.cronoDemo = new Crono(c.L, null); this.hud.moto(this.m.f); this.sonido.moto(f); M.calza(this.m.f);
   }
   /** ¿Hay cambios en la puesta a punto que la moto aún no lleva puestos? */
+  /** La salida del box en marcha, o null si ya se está en la pista. */
+  get salida() { return this.A.salida; }
   get pendiente() { return this.ficha.id === this.op.moto && !igual(this.m.f.reglaje, reglajeDe(this.op)); }
   /** Monta el reglaje elegido, con la moto parada: después hay que colocarla. Las velocidades de la trazada dependen de él. */
   calibra() { if (!this.pendiente) return; this.m.ajusta(this.ficha, reglajeDe(this.op)); this.A.guia._perfil(); this.auto._perfil(); this.linea.velocidades(this.A.guia); this.hud.moto(this.m.f); this.M.calza(this.m.f); }
-  /** Se ha cerrado la puesta a punto. En el menú se monta ya; en pista, al volver al box. */
-  reglado() { if (this.estado === 'menu') { if (this.pendiente) { this.calibra(); this.parrilla(); } } else this.menu.box(); }
+  /** Se ha cerrado la puesta a punto. En el menú y en el garaje se monta ya; en pista, al volver al box. */
+  reglado() { if (this.estado === 'menu') { if (this.pendiente) { this.calibra(); this.parrilla(); } } else if (this.enGaraje) { if (this.pendiente) this.enBox(); } else this.menu.box(); }
+  /** Parada dentro del garaje, sin haber salido aún: ahí se le puede tocar todo. */
+  get enGaraje() { const p = this.m.p; return this.estado === 'pista' && !!this.salida && this.m.vel < .5 && this.c.box.local(p[0], p[1])[1] > .5; }
   /** Elige moto en el menú. La primera vez hay que leer su modelo: mientras, la pantalla se funde. */
   eligeMoto(id) {
     this.op.moto = id; guarda(this.op); this.menu.pinta(); return this.cambio ??= (async () => {
@@ -118,8 +122,8 @@ class Juego {
   alBox(luego) { if (this.pausado) this.sigue(); this.funde(() => { this.enBox(); luego?.(); }); }
   /** Oscurece un momento la pantalla y, mientras, hace algo. */
   funde(que) { if (this.volviendo) return; this.volviendo = true; const f = $('#fundido'); f.className = 'on'; setTimeout(() => { f.className = ''; this.volviendo = false; if (this.estado !== 'menu') que(); }, 190); }
-  /** Vuelta lanzada: sin vuelta de salida, llegando a la meta en marcha y con las gomas en su punto. */
-  lanzada() { this.funde(() => { this.calibra(); this.lanza(this.c.L - 330); this.gomas(6); this.crono.reset(); this.hud.reinicia(); this.difs = []; this.consejo('Vuelta lanzada: el tiempo empieza en la meta.', 3500); }); }
+  /** Vuelta lanzada: sin vuelta de salida. Aparece al salir de la última curva, ya en marcha y con las gomas en su punto. */
+  lanzada() { this.funde(() => { this.calibra(); this.lanza(this.c.curvas.at(-1).fin + 10); this.gomas(6); this.crono.reset(); this.hud.reinicia(); this.difs = []; this.consejo('Vuelta lanzada: el tiempo empieza en la meta.', 3500); }); }
   /** Expositor: la moto de cerca, para girarla y elegir colores. */
   vitrina(si) { if (this.cambio) { this.cambio.then(() => this.vitrina(si)); return; } if (!!this.vit === si) return; this.vit = si ? { az: .72, el: .15, d: 1, quieta: 0, piloto: false, alto: 0, tapa: .2 } : null; if (si) { this.coloca(this.c.L - 16.8, -1.25, 0, 1); this.gomas(0); } else this.parrilla(); this.M.piloto.visible = !si; this.menu.vitrina(si); }   // en el centro de la pista, lejos del muro
   /** Arrastrar, pellizcar y rueda sobre la moto del expositor. */
@@ -242,7 +246,7 @@ class Juego {
     const vista = cams.vista ?? 0; M.actualiza(m, quieto && !menu ? 0 : dt, { mira: menu ? .16 * Math.sin(this.tV * .4) : clamp(vista * .75, -.75, .75) * suave(3, 12, m.vel), extra: quieto ? 0 : this.acu }); const dentroCasco = (id === 'casco' || id === 'manillar') && !m.caida; M.sinCasco(dentroCasco ? (id === 'casco' ? 1 : 2) : 0); M.raiz.updateMatrixWorld(true);
     if (this.vit) { this.exhibe(dt); cams.vitrina(this.vit, m); } else if (menu) cams.paseo(cams.calma ? 0 : this.tV, M, m); else cams.actualiza(quieto ? 1e-4 : dt, id, m, M, this.pos.s, { atras: this.entrada.atras && this.estado === 'pista', sube: this.conTactil ? (cam.aspect < .9 ? .15 : id === 'tercera' ? .10 : .05) : 0 });   // con mandos táctiles, la moto un poco más arriba
     { const i = this.pos.i, u = m.u, e = menu || cams.calma ? 0 : 1 / 170; MOVIDO.value.set((u[0] * c.tx[i] + u[1] * c.ty[i]) * e, (u[1] * c.tx[i] - u[0] * c.ty[i]) * e, u[0] * e, u[1] * e); }
-    { const B = c.box, [t, e] = B.local(m.p[0], m.p[1]), k = t > B.t0 - .5 && t < B.t1 + .5 ? suave(-1.8, 1.2, e) : 0; INTERIOR.value.set(1 - .50 * k, 1 - .52 * k, 1 - .58 * k); this.penumbra.actualiza(m, .42 + .30 * k); }          // dentro del garaje llega menos cielo
+    { const B = c.box, [t, e] = B.local(m.p[0], m.p[1]), k = t > B.t0 - .5 && t < B.t1 + .5 ? suave(-1.8, 1.2, e) : 0; INTERIOR.value.set(1 - .14 * k, 1 - .18 * k, 1 - .28 * k); this.penumbra.actualiza(m, .42 + .30 * k); }          // dentro del garaje llega menos cielo
     this.fantasma(); this.sol.sigue(new THREE.Vector3(m.p[0], m.p[2] - .1, -m.p[1])); const h = this.lienzo.height; this.par.actualiza(quieto ? 0 : dt, h, cam.fov); this.marcas.actualiza(); this.linea.actualiza(this.pos.s, m.vel / this.A.guia.ritmo, !menu && this.op.linea && !m.caida && this.estado === 'pista'); this.visera.actualiza(dt, id === 'casco' && !m.caida, cam, m);
     if ((this.tCu = (this.tCu ?? 1) + dt) > (dentroCasco ? .045 : .3)) { this.tCu = 0; const k = this.reloj; M.cuadro.pinta({ rpm: menu ? 0 : m.rpm, marcha: menu || (m.vel < .5 && m.gasEf < .05) ? 0 : m.marcha, kmh: Math.abs(m.vel) * 3.6, tiempo: k.corriendo ? mmss(k.t) : 'Almería', mejor: k.mejor ? mmss(k.mejor.t) : '', gas: m.gasEf, freno: m.frenoDelEf, ay: m.ayudas, ajuste: this.op.ajuste, toca: this.tV < (this.tEl ?? 0), corta: { tc: this.hud.tcOn, abs: this.hud.absOn, cab: this.hud.cabOn } }); }
     if (!menu) this.hud.actualiza(m, this.reloj, this.pos.s, this.op, this.fan); this.r.render(this.escena, cam);

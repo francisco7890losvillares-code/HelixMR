@@ -1,6 +1,6 @@
 /**
  * Puesta a punto: el diálogo donde se toca la moto. Aquí sólo se elige y se guarda; quien la monta es el juego,
- * al cerrar si se está en el menú o en el box si se está rodando.
+ * al cerrar si se está en el menú o en el garaje, y al volver al box si se está rodando.
  */
 import { GOMAS, GRUPOS, PIEZAS, DE_FABRICA, igual, previstas } from '../fisica/reglaje.js';
 import { presion } from '../fisica/neumatico.js';
@@ -48,12 +48,12 @@ export class Taller {
 
   cambia() { ponReglaje(this.op, this.r); guarda(this.op); this.pinta(); }
   pinta() {
-    this.pintan.forEach(f => f()); const J = this.J, pend = J.estado === 'pista' && J.pendiente, serie = igual(this.r, DE_FABRICA); $('#r-serie').disabled = serie; $('#r-luego').hidden = !pend; $('#r-hecho').textContent = pend ? 'Volver al box y montarlo' : 'Hecho';
+    this.pintan.forEach(f => f()); const J = this.J, pend = J.estado === 'pista' && J.pendiente && !J.enGaraje, serie = igual(this.r, DE_FABRICA); $('#r-serie').disabled = serie; $('#r-luego').hidden = !pend; $('#r-hecho').textContent = pend ? 'Volver al box y montarlo' : 'Hecho';
     for (const [k] of FICHAS) { const n = PIEZAS.filter(p => this.r[p.id] && GRUPOS.find(g => g.id === k).piezas.includes(p)).length + (k === 'gomas' && this.r.goma !== DE_FABRICA.goma ? 1 : 0); $('#g-' + k).classList.toggle('tocada', n > 0); }
   }
   pestana(k) { this.ficha_ = k; for (const [q] of FICHAS) { const b = $('#g-' + q), si = q === k; b.setAttribute('aria-selected', si); b.tabIndex = si ? 0 : -1; $('#r-' + q).hidden = !si; } $('#r-cuerpo').scrollTop = 0; }
   /** Pestaña siguiente o anterior (LB y RB en el mando). */
   ficha(d) { const i = FICHAS.findIndex(f => f[0] === this.ficha_), k = FICHAS[(i + d + FICHAS.length) % FICHAS.length][0]; this.pestana(k); $('#g-' + k).focus(); }
   abre(k = 'gomas') { this.r = reglajeDe(this.op); this.f = MOTOS[this.op.moto]; $('#r-moto').textContent = `${this.f.marca} ${this.f.modelo}`; this.pinta(); const d = $('#reglaje'); if (!d.open) d.showModal(); this.pestana(k); $('#g-' + k).focus({ preventScroll: true }); }
-  hecho() { const J = this.J, al = J.estado === 'pista' && J.pendiente; $('#reglaje').close(); if (al) J.alBox(); }
+  hecho() { const J = this.J, al = J.estado === 'pista' && J.pendiente && !J.enGaraje; $('#reglaje').close(); if (al) J.alBox(); }
 }

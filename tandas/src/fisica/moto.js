@@ -125,7 +125,7 @@ export class Moto {
     this.Tdir = 0; this.Qdir = 0; this.apoyo = 0; this.Feq = 0; this.pideF = 0; this.TfPrev = 0; this.FzTot = this.m * G; this.FzMed = this.FzDir = this.FzPil = this.Nest[0]; this._cg = [this.cdg[0] - this.ref[0], 0, this.cdg[1] - this.ref[1]]; this.caida = false; this.tCaida = 0;
     this.lean = 0; this.leanRate = 0; this.refLean = 0; this.refRate = 0; this.refAcc = 0; this.topeLean = 0.95; this.intL = 0; this.red = 1; this.culpa = { freno: 0, gas: 0, tierra: 0 };
     this.cuerpo = [0, 0, 0]; this.acople = 0; this.CdA = f.aero.CdA;
-    this.gasEf = 0; this.parMotor = 0; this.frenoDelEf = 0; this.frenoTrasEf = 0;
+    this.gasEf = 0; this.parMotor = 0; this.frenoDelEf = 0; this.frenoTrasEf = 0; this.traba = 0;
     this.Tcad = 0; this.roce = []; this.vel = v; this.ax = 0; this.ay = 0; this.golpe = 0;
     this.limitador = false; this.tKm = 0; this.nTerm = 0;
     for (const r of [this.del, this.tras]) { r.abs = 1; r.aire = 0; r.neu.kappa = r.neu.alfa = 0; r.Fz = 0; r.F[0] = r.F[1] = r.F[2] = 0; r.suelo.hint = -1; }
@@ -653,7 +653,9 @@ export class Moto {
     Q[9] -= clamp(this.u[9] * f.ruedaDel.Ia / dt * 0.5, -Tf, Tf);
     Q[10] -= clamp(Wr * f.ruedaTras.Ia / dt * 0.5, -Tr, Tr);
     de.par = Tf; tr.par = Tr;
-    if (!this.caida && V < 0.6 && gas < 0.03) { Q[9] -= clamp(this.u[9] * 60, -80, 80); Q[10] -= clamp(Wr * 60, -80, 80); }
+    if (!this.caida && V < 0.6 && this._pide < 0.03) { Q[9] -= clamp(this.u[9] * 60, -80, 80); Q[10] -= clamp(Wr * 60, -80, 80); }
+    // Parada con el freno puesto, la pastilla sujeta el disco como un muelle: sin esto se escurriría cuesta abajo muy despacio
+    if (!this.caida && V < 0.3 && this._pide < 0.03) { this.traba = clamp(this.traba + Wr * dt, -0.04, 0.04); Q[10] -= clamp(this.traba * 4000, -Tr, Tr); } else this.traba = 0;
   }
 
   /** Velocidad de cabeceo (positiva = hunde el morro). */
