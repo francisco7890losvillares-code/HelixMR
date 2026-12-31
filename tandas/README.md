@@ -19,7 +19,7 @@ Estos son los controles de serie. **Todos se pueden cambiar** en Ajustes → Con
 | Electrónica: subir y bajar nivel | X y Z | Cruceta → y ← | + y − |
 | Cambiar de cámara | C | Y / △ | «Cámara» |
 | Mirar atrás | B | Stick derecho hacia abajo, o pulsarlo | |
-| Volver a la pista | R | Select | «Volver a pista» |
+| Volver a la pista (en boxes, al garaje) | R | Select | «Volver a pista» |
 | Neumáticos y suspensión | T | | |
 | Línea de trazada | L | | |
 | Marcador completo, esencial o ninguno | H | | |
@@ -28,11 +28,40 @@ Estos son los controles de serie. **Todos se pueden cambiar** en Ajustes → Con
 
 Los menús también se manejan con el mando: cruceta o stick para moverse, A para aceptar, B para volver y LB y RB para cambiar de pestaña.
 
-**Niveles.** *Fácil*: la moto sigue la trazada y frena sola si llegas pasado. *Normal*: llevas tú la dirección, el gas y el freno, con ayuda para mantener la línea y un límite de inclinación. *Pro*: pides la inclinación directamente, cambias a mano y te puedes caer por pasarte de tumbar, de freno o de gas. Cada ayuda se puede poner y quitar por separado en Ajustes.
+**Niveles.** *Fácil*: la moto sigue la trazada y frena sola si llegas pasado. *Normal*: llevas tú la dirección, el gas y el freno, con ayuda para mantener la línea. *Pro*: pides la inclinación directamente, cambias a mano y llevas poca electrónica. Cada ayuda se puede poner y quitar por separado en Ajustes.
+
+**Caídas.** El límite de inclinación está siempre puesto, así que por tumbar de más no te caes. Sí te caes por dar gas o frenar demasiado con la moto tumbada, porque salen del mismo agarre que la sujeta, y en la grava, que casi no agarra.
+
+**Salir a pista.** La primera vuelta empieza dentro del garaje, con las gomas templadas. Con dar gas basta: la moto sigue sola la calle de boxes, limitada a 60 km/h, y el tiempo empieza al pasar por meta. En la pausa están «Volver al box» y «Vuelta lanzada», que te deja en marcha a la salida de la última curva. También se entra al garaje parándose delante.
 
 **Cámaras.** Tercera persona, dentro del casco y manillar. «Ver una vuelta» añade la de televisión.
 
 **La moto de cerca.** En el menú, «Verla de cerca y elegir colores»: se gira, se acerca y se elige entre ocho decoraciones, con piloto o sin él. Cada moto guarda la suya.
+
+## Puesta a punto
+
+Desde el menú o desde la pausa. En el menú y en el garaje se monta al momento; rodando, al volver al box. Cada moto guarda la suya y «Dejarlo de serie» lo deshace todo.
+
+| | Qué se toca |
+|---|---|
+| **Neumáticos** | calle, pista con dibujo, slick medio (el de serie) o slick blando; presión en frío de cada rueda, de 0,05 en 0,05 bar |
+| **Horquilla** y **amortiguador** | muelle, precarga, compresión, extensión y altura de cada lado |
+| **Resto** | amortiguador de dirección, corona y fuerza de cada freno |
+
+La presión sube al calentarse la goma. Si pasa de la ideal, el neumático se abomba: pisa menos, agarra menos y se calienta menos. Si no llega, se aplasta: la carcasa se mueve, la dirección se vuelve perezosa y la goma se calienta de más. Se ve en el dibujo de la puesta a punto, en el marcador y en la propia moto.
+
+Vueltas de la ZX-6R en modo guiado, con el gas a fondo:
+
+| Neumático | 2.ª vuelta | 4.ª vuelta |
+|---|---|---|
+| Calle | 2:01,6 | 2:02,3 |
+| Pista con dibujo | 1:57,2 | 1:57,2 |
+| Slick medio | 1:55,0 | 1:55,0 |
+| Slick blando | 1:53,7 | 1:55,6 |
+
+| Presión, con el slick medio | −0,50 bar | −0,25 | la recomendada | +0,25 | +0,50 |
+|---|---|---|---|---|---|
+| Mejor vuelta de seis | 2:00,1 | 1:55,1 | 1:54,7 | 1:56,2 | 2:02,5 |
 
 ## Electrónica en marcha
 
@@ -50,19 +79,21 @@ Lo que hace cada nivel, medido con `pruebas/electronica.mjs`. Se cambia sólo es
 
 | | 0 | 1 | 2 | 3 | 4 | 5 |
 |---|---|---|---|---|---|---|
-| **TC**: a fondo en 1ª a 46°, goma fría | caída a los 0,4 s | caída a los 0,6 s | se cruza 9° | 6° | 3° | 3°, y sale algo más lenta |
-| **ABS**: de 200 a 0 km/h, a fondo | da la voltereta | 139 m | 140 m | 144 m | | |
-| **AC**: rueda delantera, a fondo en 1ª | vuelca a los 1,5 s | sube 32 cm | 12 cm | 4 cm | | |
+| **TC**: a fondo en 1ª a 46°, goma caliente | caída a los 0,4 s | caída a los 0,4 s | caída a los 0,8 s | se cruza 4° | 3° | 3°, y sale algo más lenta |
+| **TC**: lo mismo, goma fría | caída | caída | caída | caída a los 0,9 s | se cruza 4° | 3° |
+| **ABS**: de 200 a 0 km/h, a fondo | da la voltereta | 140 m | 140 m | 144 m | | |
+| **ABS**: a fondo de freno a 45° | caída | caída | caída | de 126 a 93 km/h en 2 s | | |
+| **AC**: rueda delantera, a fondo en 1ª | vuelca a los 1,2 s | sube 32 cm | 12 cm | 4 cm | | |
 | **AC**: 0 a 100 km/h | | 4,1 s | 3,6 s | 4,0 s | | |
-| **FM**: de 160 a 100 km/h sin gas, en 3ª | | 10,7 s | 8,0 s | 6,2 s | 5,3 s | 4,5 s |
-| **POT**: 0 a 200 km/h | | 15,0 s | 10,3 s | 9,4 s | | |
+| **FM**: de 160 a 100 km/h sin gas, en 3ª | | 10,7 s | 8,0 s | 6,2 s | 5,4 s | 4,9 s |
+| **POT**: 0 a 200 km/h | | 15,7 s | 10,6 s | 9,6 s | | |
 
 ## Qué simula
 
 - **Chasis**: once grados de libertad resueltos mil veces por segundo. Las dos suspensiones, la dirección y cada rueda se mueven por separado, así que el peso pasa de una rueda a otra al frenar y al acelerar, la horquilla se hunde, la moto se encabrita y la rueda trasera se levanta porque lo piden las fuerzas, no porque esté animado.
-- **Neumáticos**: Fórmula Mágica con agarre combinado (frenar y tumbar gastan del mismo agarre), empuje por caída, longitudes de relajación, sensibilidad a la carga, desgaste y temperatura en tres bandas: izquierda, centro y derecha.
+- **Neumáticos**: Fórmula Mágica con agarre combinado (frenar y tumbar gastan del mismo agarre), empuje por caída, longitudes de relajación, sensibilidad a la carga, desgaste, presión del aire y temperatura en tres bandas: izquierda, centro y derecha. Cada compuesto tiene su ventana de temperatura.
 - **Motor y transmisión**: curva de par de cada moto, embrague, inercia, freno motor y sus seis relaciones.
-- **Electrónica**: control de tracción, ABS, anticaballito, freno motor y mapas de potencia, por niveles y en marcha, más un límite de inclinación que se puede quitar.
+- **Electrónica**: control de tracción, ABS, anticaballito, freno motor y mapas de potencia, por niveles y en marcha, más un límite de inclinación siempre puesto, que baja cuando las gomas agarran menos.
 - **Pista**: altura, peralte, pianos, tierra, grava y escapatorias, cada uno con su agarre.
 
 Cifras medidas con `pruebas/banco.mjs`:
@@ -70,11 +101,11 @@ Cifras medidas con `pruebas/banco.mjs`:
 | | ZX-6R | ZX-6R Cup |
 |---|---|---|
 | 0 a 100 km/h | 3,6 s | 3,3 s |
-| 0 a 200 km/h | 9,4 s | 8,1 s |
-| Velocidad punta | 255 km/h | 264 km/h |
-| Frenada de 99 a 0 km/h | 38,7 m, con la horquilla hundida 117 mm | 38,7 m, con la horquilla hundida 92 mm |
+| 0 a 200 km/h | 9,6 s | 8,4 s |
+| Velocidad punta | 255 km/h | 265 km/h |
+| Frenada de 99 a 0 km/h | 38,2 m, con la horquilla hundida 117 mm | 38,3 m, con la horquilla hundida 94 mm |
 | Curva sostenida a 50° | 1,15 g | 1,14 g |
-| Vuelta del piloto automático | 1:55,7 | 1:55,0 |
+| Mejor vuelta del piloto automático | 1:53,0 | 1:52,3 |
 
 De la ZX-6R, lo que Kawasaki no publica (inercias, muelles, rigidez y agarre de la goma) está **estimado** con valores habituales en una supersport de 600. Los números de la ZX-6R Cup son los de su mod para GP Bikes.
 
@@ -95,24 +126,25 @@ node pruebas/electronica.mjs         # qué cambia cada nivel de la electrónica
 node pruebas/limites.mjs             # situaciones límite, con y sin ayudas
 node pruebas/vuelta.mjs 1.0          # vueltas del piloto automático a ese ritmo
 node pruebas/teclado.mjs teclas 0.75 1   # jugador simulado (teclas, guiado, unDedo o libre), nivel y semilla
+node pruebas/box.mjs                 # salida del garaje hasta la primera curva, con cada moto y cada nivel
 node pruebas/pista.mjs               # superficies, pianos, escapatorias y protecciones
 node pruebas/malla.mjs               # geometría del circuito
 node pruebas/navegador.mjs controles # el juego entero en un navegador; hace falta Playwright
 ```
 
-Las de física usan la ZX-6R; con `MOTO=zx6rcup` delante, la ZX-6R Cup.
+Las de física usan la ZX-6R; con `MOTO=zx6rcup` delante, la ZX-6R Cup. En `teclado.mjs` y `box.mjs`, `REG='{"goma":"blando","pd":4}'` cambia la puesta a punto, con los nombres de `src/fisica/reglaje.js`.
 
-`navegador.mjs` tiene siete pruebas: `teclado`, `controles` (reasignar teclas y botones), `mando` (con uno simulado), `tactil`, `moto` (expositor y colores), `motos` (elegir moto) y `marco` (el juego dentro de otra página).
+`navegador.mjs` tiene nueve pruebas: `teclado`, `controles` (reasignar teclas y botones), `mando` (con uno simulado), `tactil`, `moto` (expositor y colores), `motos` (elegir moto), `box` (salir del garaje, vuelta lanzada y volver), `taller` (puesta a punto) y `marco` (el juego dentro de otra página).
 
 ## Carpetas
 
 | | |
 |---|---|
-| `src/fisica/` | moto, neumático, cambio y álgebra |
+| `src/fisica/` | moto, neumático, puesta a punto, electrónica, cambio y álgebra |
 | `src/motos/` | una ficha física por moto (masas, geometría, suspensiones, goma y motor) y `catalogo.js`, con las que se pueden elegir |
-| `src/pista/` | circuito, superficies, choques y piloto automático |
-| `src/vista/` | escena, materiales, moto y piloto animados, cámaras y efectos |
-| `src/sonido/`, `src/ui/` | motor sintetizado, marcador y menús |
+| `src/pista/` | circuito, superficies, boxes, choques y piloto automático |
+| `src/vista/` | escena, garaje, materiales, moto y piloto animados, neumáticos que se deforman, cámaras y efectos |
+| `src/sonido/`, `src/ui/` | motor sintetizado; marcador, menús y puesta a punto |
 | `src/asistente.js` | ayudas de conducción |
 | `src/controles.js`, `src/entrada.js` | qué tecla o botón hace cada cosa; lectura de teclado, mando y pantalla táctil |
 | `src/descarga.js` | botón «Descargar el juego» cuando se juega como artefacto de Claude |

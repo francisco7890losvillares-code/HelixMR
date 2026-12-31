@@ -4,10 +4,10 @@
  * Las tablas de abajo son lo que cada nivel mueve dentro de moto.js; el índice es el nivel.
  */
 export const AJUSTES = [
-  { id: 'tc', sigla: 'TC', nombre: 'Control de tracción', min: 0, max: 5, dice: ['Quitado: la rueda patina lo que le pidas', 'Deja derrapar a la salida', 'Deja patinar un poco', 'Equilibrado para pista', 'Corta pronto', 'Corta al mínimo patinazo'] },
-  { id: 'abs', sigla: 'ABS', nombre: 'ABS', min: 0, max: 3, dice: ['Quitado: si bloqueas delante, te caes', 'Sólo delante: la trasera puede bloquear y levantarse', 'Pista: deja frenar tarde y fuerte', 'Calle: la trasera no se despega del suelo'] },
+  { id: 'tc', sigla: 'TC', nombre: 'Control de tracción', min: 0, max: 5, dice: ['Quitado: la rueda patina lo que le pidas', 'Deja derrapar: tumbado, el gas a fondo tira', 'Deja patinar un poco: a la salida, abre con tacto', 'Equilibrado para pista, con las gomas calientes', 'Corta pronto: aguanta también con las gomas frías', 'Corta al mínimo patinazo'] },
+  { id: 'abs', sigla: 'ABS', nombre: 'ABS', min: 0, max: 3, dice: ['Quitado: si te pasas de freno, te caes', 'Sólo delante: la trasera puede bloquear y levantarse', 'Pista: frena fuerte en recto; tumbado, suelta', 'Calle: cuida el freno también con la moto tumbada'] },
   { id: 'cab', sigla: 'AC', nombre: 'Anticaballito', min: 0, max: 3, dice: ['Quitado: puede volcar hacia atrás', 'Deja levantar la rueda', 'La rueda apenas se despega', 'La rueda, siempre en el suelo'] },
-  { id: 'fm', sigla: 'FM', nombre: 'Freno motor', min: 1, max: 5, dice: ['', 'Casi no retiene al cortar gas', 'Retiene poco', 'Equilibrado', 'Retiene bastante', 'Retiene al máximo: mueve la trasera al entrar'] },
+  { id: 'fm', sigla: 'FM', nombre: 'Freno motor', min: 1, max: 5, dice: ['', 'Casi no retiene al cortar gas', 'Retiene poco', 'Equilibrado', 'Retiene bastante', 'Retiene al máximo: sólo con cortar gas ya frena'] },
   { id: 'pot', sigla: 'POT', nombre: 'Potencia', min: 1, max: 3, dice: ['', 'Lluvia: dos tercios del par y gas suave', 'Media: entrega suave a medio gas', 'Toda la potencia'] }
 ];
 export const AJUSTE = Object.fromEntries(AJUSTES.map(a => [a.id, a]));
