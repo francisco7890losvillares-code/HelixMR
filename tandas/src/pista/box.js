@@ -21,6 +21,8 @@ export class Box {
   local(x, y) { const a = x - this.x, b = y - this.y; return [a * this.ux + b * this.uy, a * this.nx + b * this.ny]; }
   /** ¿Es suelo del garaje o la acera que hay entre las puertas y el carril? */
   pisa(x, y) { const [t, e] = this.local(x, y); return e < this.fondo && e > this.carril && t > -2 && t < this.L + 2 && (e < 0.05 || (t > this.t0 && t < this.t1)); }
+  /** ¿Queda dentro del edificio, detrás de las puertas? */
+  tapa(x, y) { const [t, e] = this.local(x, y); return e > 0.3 && e < 12 && t > 0.3 && t < this.L - 0.3; }
   /** Planta de un edificio con el garaje quitado, si la puerta da a una de sus paredes. */
   hueco(pol) {
     const C = this.punto(this.centro, 0), k = pol.findIndex((a, i) => { const b = pol[(i + 1) % pol.length], dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1, s = ((C[0] - a[0]) * dx + (C[1] - a[1]) * dy) / L; return s > 0 && s < L && Math.abs((C[0] - a[0]) * dy - (C[1] - a[1]) * dx) / L < 0.6; });

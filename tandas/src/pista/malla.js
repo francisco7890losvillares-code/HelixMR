@@ -50,7 +50,7 @@ export function mallaPista(c) {
         const f = [];
         for (const q of cols) {
           const d = sg * (w + q); c.punto(i, d, p);
-          const llano = q <= bo; if (!llano) p[2] = c.altura(p[0], p[1]);
+          const llano = q <= bo; if (!llano) p[2] = c.altura(p[0], p[1]) - (c.box?.tapa(p[0], p[1]) ? 0.16 : 0);      // dentro del edificio de boxes se hunde: así no asoma por el suelo del garaje ni por la acera
           const N = llano ? nrm(i, d) : nTer(p[0], p[1]); const sdf = hay ? Math.min(q - g0, g1 - q) : -6;
           f.push(B.v(p[0], p[1], p[2], N[0], N[1], N[2], { aG: [sdf, q, s, l] }));
         }
