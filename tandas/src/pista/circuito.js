@@ -41,8 +41,8 @@ export class Circuito {
     this._geometria();
     this.relieve = datos.relieve.map(r => ({ mitad: r.mitad, n: r.n, z: Float32Array.from(new Int16Array(bytes(r.z)), v => v * 0.1) }));
     this._indice();
-    this._correccion();
-    this._escapatorias();
+    this._correccion(); this.encajes = [];
+    this._escapatorias(); this._encajes();
     this._curvas();
     this.box = datos.garaje ? new Box(this) : null;
     this.suelo = this.suelo.bind(this);
@@ -176,7 +176,29 @@ export class Circuito {
   /** Terreno natural (sin pista encima) ya ajustado a la altura del circuito. */
   terreno(px, py) {
     let k = 1; for (const q of this.datos.llanos ?? []) k = Math.min(k, suave(q[2], q[3], Math.hypot(px - q[0], py - q[1])));
-    return this.mdt(px, py) + this._corr(px, py) + k * (0.42 * ruido(px / 19, py / 19) + 0.9 * ruido(px / 53 + 5.5, py / 53) + 0.16 * ruido(px / 8.3, py / 8.3 + 3.3));
+    return this.mdt(px, py) + this._corr(px, py) + k * (0.42 * ruido(px / 19, py / 19) + 0.9 * ruido(px / 53 + 5.5, py / 53) + 0.16 * ruido(px / 8.3, py / 8.3 + 3.3)) + this._encaje(px, py);
+  }
+
+  /**
+   * Encajes: en el interior de una horquilla casi no hay sitio entre un tramo de pista y el otro, y el relieve de satélite no baja a ese
+   * detalle. Ahí el terreno se amolda a los bordes de la pista; si no, quedaría un talud, o un escalón, en mitad de la escapatoria.
+   */
+  _encajes() {
+    const { n } = this, w = this.datos.ancho / 2, h = 2, m = 16, P = []; this.encajes = [];
+    for (let l = 0; l < 2; l++) for (let i = 0; i < n; i++) {
+      const lib = this.libre[l][i], sg = l ? -1 : 1, bo = this.borde[l][i]; if (lib > 50) continue;
+      for (const f of [bo * 0.5, bo, bo + this.trans[l][i] * 0.4]) { const d = sg * (w + f), x = this.x[i] - this.ty[i] * d, y = this.y[i] + this.tx[i] * d; P.push([x, y, (this.z[i] + this.b[i] * d - this.terreno(x, y)) * (1 - suave(30, 50, lib))]); }
+    }
+    while (P.length) { // por grupos, cada uno con su rejilla y sin pisar a los demás
+      const g = [P.pop()]; for (let k = 0; k < g.length; k++) for (let j = P.length - 1; j >= 0; j--) if (Math.abs(P[j][0] - g[k][0]) < 2 * m + 4 && Math.abs(P[j][1] - g[k][1]) < 2 * m + 4) g.push(...P.splice(j, 1));
+      const x0 = Math.min(...g.map(q => q[0])) - m, y0 = Math.min(...g.map(q => q[1])) - m, nx = Math.ceil((Math.max(...g.map(q => q[0])) + m - x0) / h) + 1, ny = Math.ceil((Math.max(...g.map(q => q[1])) + m - y0) / h) + 1, A = new Float32Array(nx * ny);
+      for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { let a = 0, W = 0; for (const [x, y, e] of g) { const r = (x0 + i * h - x) ** 2 + (y0 + j * h - y) ** 2; if (r < 240) { const q = Math.exp(-r / 26); a += q * e; W += q; } } A[j * nx + i] = W > 1e-6 ? a / W * suave(0, 1.6, W) : 0; }
+      this.encajes.push({ x0, y0, nx, ny, h, A });
+    }
+  }
+  _encaje(px, py) {
+    let z = 0; for (const { x0, y0, nx, ny, h, A } of this.encajes) { const u = (px - x0) / h, v = (py - y0) / h; if (u < 0 || v < 0 || u >= nx - 1 || v >= ny - 1) continue; const i = u | 0, j = v | 0, s = u - i, t = v - j, q = j * nx + i; z += (A[q] * (1 - s) + A[q + 1] * s) * (1 - t) + (A[q + nx] * (1 - s) + A[q + nx + 1] * s) * t; }
+    return z;
   }
 
   // ------------------------------------------------------------------ bordes
@@ -230,7 +252,7 @@ export class Circuito {
       const r = this._alisar(on, 9); for (let i = 0; i < n; i++) if (this.g1[l][i] > 0) { const t = clamp((r[i] - 0.5) * 2.4 + 0.06, 0, 1), g0 = this.g0[l][i]; this.g1[l][i] = g0 + (this.g1[l][i] - g0) * Math.sqrt(t); }
       for (let i = 0; i < n; i++) this.borde[l][i] = clamp(Math.max(9, this.g1[l][i] + 5), 1.5, Math.max(1.5, (this.libre[l][i] - w) * 0.56));
       this.borde[l] = this._alisar(this.borde[l], 5, true);
-      for (let i = 0; i < n; i++) this.trans[l][i] = clamp((this.libre[l][i] - w) * 0.84 - this.borde[l][i], 3, 26);
+      for (let i = 0; i < n; i++) this.trans[l][i] = Math.min(Math.max(1, (this.libre[l][i] - w) * 0.92 - this.borde[l][i]), clamp((this.libre[l][i] - w) * 0.84 - this.borde[l][i], 3, 26));   // y acaba antes de llegar al otro tramo
       // Protecciones: al final de la grava, donde hay una escapatoria de verdad
       const v = M(); for (let i = 0; i < n; i++) v[i] = this.g1[l][i] > 13 && this.libre[l][i] - w > this.g1[l][i] + 6 ? 1 : 0;
       this._cerrar(v, 12, 14);
@@ -307,9 +329,10 @@ export class Circuito {
         const a = 0.0035 * Math.min(1, f * 5), q = 2 * Math.PI / 0.62; z += a * Math.sin(o.s * q); zs += a * q * Math.cos(o.s * q) * 0.5;
         mu = 0.93; tipo = 1; am = 0.0006;
       } else {
-        const g0 = this.v(this.g0[l], o), g1 = this.v(this.g1[l], o);
-        if (g1 > g0 + 0.3 && f > g0 && f < g1) { mu = 0.23; tipo = 3; rr = 0.27; am = 0.014; fr = 0.75; suelta = 1; } else { mu = 0.46; tipo = 2; rr = 0.09; am = 0.0085; fr = 0.8; suelta = 1; }   // grava: casi sin agarre; tierra, poco
-        if (tipo === 2 && f < 2.6 + wp) { suelta = suave(wp + 0.2, 2.6 + wp, f); am *= suelta; mu = 0.88 + (mu - 0.88) * suelta; }   // pegado al asfalto, tierra pisada: da una oportunidad de volver
+        const g0 = this.v(this.g0[l], o), g1 = this.v(this.g1[l], o); fr = 0.8; suelta = 1;
+        if (g1 > g0 + 0.3 && f > g0 && f < g1) { mu = 0.23; tipo = 3; rr = 0.27; am = 0.0085 + 0.0055 * suave(0, 0.7, Math.min(f - g0, g1 - f)); } else { mu = 0.57; tipo = 2; rr = 0.09; am = 0.0085; }   // grava: casi sin agarre; tierra, algo más de la mitad que el asfalto
+        const talud = this.talud(wp, f); if (talud > 0) { z += talud; zd += sg * (this.talud(wp, f + 0.02) - talud) / 0.02; }
+        if (tipo === 2 && f < 3.2 + wp) { suelta = suave(wp + 0.3, 3.2 + wp, f); am *= suelta; mu = 0.88 + (mu - 0.88) * suelta; }   // pegado al asfalto, tierra pisada: da una oportunidad de volver
       }
       if (tipo >= 2 && this.enBoxes(px, py)) { mu = 0.96; tipo = 4; rr = 0.014; am = 0.0015; suelta = 0; }
     } else {
@@ -328,6 +351,9 @@ export class Circuito {
     S.empuja = tipo === 3 ? 0.13 * ruido(px * 0.55, py * 0.55 + 9.1) : tipo === 2 ? 0.05 * ruido(px * 0.55, py * 0.55 + 9.1) : 0;   // las piedras apartan la rueda: parte de la carga, hacia la izquierda
     return S;
   }
+
+  /** La tierra se arrima al canto exterior del piano y baja poco a poco: al volver a la pista no hay un bordillo que saltar. */
+  talud(wp, f) { return wp > 0.1 && f < wp + 2.2 ? 0.0316 * Math.min(1, wp / 0.8) * (1 - suave(0, 2.2, f - wp)) : 0; }
 
   /** ¿Es la calle de boxes, su acera o el garaje? */
   enBoxes(px, py) {

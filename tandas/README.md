@@ -19,7 +19,7 @@ Estos son los controles de serie. **Todos se pueden cambiar** en Ajustes → Con
 | Electrónica: subir y bajar nivel | X y Z | Cruceta → y ← | + y − |
 | Cambiar de cámara | C | Y / △ | «Cámara» |
 | Mirar atrás | B | Stick derecho hacia abajo, o pulsarlo | |
-| Volver a la pista (en boxes, al garaje) | R | Select | «Volver a pista» |
+| Volver a la pista, un poco antes de la curva (en boxes, al garaje) | R | Select | «Volver a pista» |
 | Neumáticos y suspensión | T | | |
 | Línea de trazada | L | | |
 | Marcador completo, esencial o ninguno | H | | |
@@ -28,9 +28,11 @@ Estos son los controles de serie. **Todos se pueden cambiar** en Ajustes → Con
 
 Los menús también se manejan con el mando: cruceta o stick para moverse, A para aceptar, B para volver y LB y RB para cambiar de pestaña.
 
-**Niveles.** *Fácil*: la moto sigue la trazada y frena sola si llegas pasado. *Normal*: llevas tú la dirección, el gas y el freno, con ayuda para mantener la línea. *Pro*: pides la inclinación directamente, cambias a mano y llevas poca electrónica. Cada ayuda se puede poner y quitar por separado en Ajustes.
+**Niveles.** *Fácil*: la moto sigue la trazada y frena sola si llegas pasado; es muy difícil caerse. *Normal*: llevas tú la dirección, el gas y el freno, con ayuda para mantener la línea y un margen para corregir antes de caerte. *Pro*: pides la inclinación directamente, cambias a mano y llevas poca electrónica y muy poco margen. Cada ayuda se puede poner y quitar por separado en Ajustes.
 
-**Caídas.** El límite de inclinación está siempre puesto, así que por tumbar de más no te caes. Sí te caes por dar gas o frenar demasiado con la moto tumbada, porque salen del mismo agarre que la sujeta, y en la grava, que casi no agarra.
+**Caídas.** El límite de inclinación está siempre puesto, así que por tumbar de más no te caes. Sí te caes por insistir con el freno o el gas con la moto tumbada, porque salen del mismo agarre que la sujeta, y en la grava, que casi no agarra, por frenar o por seguir girando. Antes, la moto aguanta un rato y avisa: en pantalla sale lo que hay que soltar, con una barra que se va acortando, y el mando vibra. Si lo sueltas a tiempo, la salvas. Pidiendo el doble de lo que cabe, ese margen es de unos cuatro segundos en *Fácil*, dos en *Normal* y menos de uno en *Pro*, y se elige en Ajustes → Conducción → «Margen antes de caerte».
+
+Si te caes, en dos segundos (o antes, con un golpe de gas) estás otra vez rodando, un poco antes de la curva y con las gomas como las llevabas. La vuelta sigue contando. Si fallas dos veces seguidas en el mismo sitio, la segunda vez apareces justo donde te saliste.
 
 **Salir a pista.** La primera vuelta empieza dentro del garaje, con las gomas templadas. Con dar gas basta: la moto sigue sola la calle de boxes, limitada a 60 km/h, y el tiempo empieza al pasar por meta. En la pausa están «Volver al box» y «Vuelta lanzada», que te deja en marcha a la salida de la última curva. También se entra al garaje parándose delante.
 
@@ -75,14 +77,14 @@ Cinco ajustes que se cambian sin parar, como en una moto de carreras. Más nivel
 | **FM**, freno motor | 1 a 5 | cuánto retiene al cortar gas |
 | **POT**, potencia | 1 a 3 | lluvia, media y toda |
 
-Lo que hace cada nivel, medido con `pruebas/electronica.mjs`. Se cambia sólo ese ajuste; el resto se queda en su nivel normal (TC 3, ABS 2, AC 2, FM 3, POT 3):
+Lo que hace cada nivel, medido con `pruebas/electronica.mjs` con el margen antes de caerte en «Normal». Se cambia sólo ese ajuste; el resto se queda en su nivel normal (TC 3, ABS 2, AC 2, FM 3, POT 3):
 
 | | 0 | 1 | 2 | 3 | 4 | 5 |
 |---|---|---|---|---|---|---|
-| **TC**: a fondo en 1ª a 46°, goma caliente | caída a los 0,4 s | caída a los 0,4 s | caída a los 0,8 s | se cruza 4° | 3° | 3°, y sale algo más lenta |
-| **TC**: lo mismo, goma fría | caída | caída | caída | caída a los 0,9 s | se cruza 4° | 3° |
-| **ABS**: de 200 a 0 km/h, a fondo | da la voltereta | 140 m | 140 m | 144 m | | |
-| **ABS**: a fondo de freno a 45° | caída | caída | caída | de 126 a 93 km/h en 2 s | | |
+| **TC**: a fondo en 1ª a 46°, goma caliente | caída a los 0,6 s | se cruza 6° | 3° | 3° | 3°, y sale algo más lenta | 3°, y más lenta |
+| **TC**: lo mismo, goma fría | caída a los 0,5 s | caída a los 2,4 s | se cruza 6° | 3° | 3° | 3° |
+| **ABS**: de 200 a 0 km/h, a fondo | da la voltereta | 139 m | 140 m | 143 m | | |
+| **ABS**: insistiendo con el freno a 45° | caída a los 0,5 s | caída a los 1,6 s | caída a los 2,4 s | aguanta, de 126 a 56 km/h | | |
 | **AC**: rueda delantera, a fondo en 1ª | vuelca a los 1,2 s | sube 32 cm | 12 cm | 4 cm | | |
 | **AC**: 0 a 100 km/h | | 4,1 s | 3,6 s | 4,0 s | | |
 | **FM**: de 160 a 100 km/h sin gas, en 3ª | | 10,7 s | 8,0 s | 6,2 s | 5,4 s | 4,9 s |
@@ -126,6 +128,8 @@ node pruebas/electronica.mjs         # qué cambia cada nivel de la electrónica
 node pruebas/limites.mjs             # situaciones límite, con y sin ayudas
 node pruebas/vuelta.mjs 1.0          # vueltas del piloto automático a ese ritmo
 node pruebas/teclado.mjs teclas 0.75 1   # jugador simulado (teclas, guiado, unDedo o libre), nivel y semilla
+node pruebas/jugador.mjs tabla       # caídas por vuelta de jugadores que se equivocan como una persona, en cada nivel
+node pruebas/vuelve.mjs              # vuelta a la pista tras una caída, desde cualquier punto
 node pruebas/box.mjs                 # salida del garaje hasta la primera curva, con cada moto y cada nivel
 node pruebas/pista.mjs               # superficies, pianos, escapatorias y protecciones
 node pruebas/malla.mjs               # geometría del circuito
@@ -134,7 +138,7 @@ node pruebas/navegador.mjs controles # el juego entero en un navegador; hace fal
 
 Las de física usan la ZX-6R; con `MOTO=zx6rcup` delante, la ZX-6R Cup. En `teclado.mjs` y `box.mjs`, `REG='{"goma":"blando","pd":4}'` cambia la puesta a punto, con los nombres de `src/fisica/reglaje.js`.
 
-`navegador.mjs` tiene nueve pruebas: `teclado`, `controles` (reasignar teclas y botones), `mando` (con uno simulado), `tactil`, `moto` (expositor y colores), `motos` (elegir moto), `box` (salir del garaje, vuelta lanzada y volver), `taller` (puesta a punto) y `marco` (el juego dentro de otra página).
+`navegador.mjs` tiene diez pruebas: `teclado`, `controles` (reasignar teclas y botones), `mando` (con uno simulado), `tactil`, `moto` (expositor y colores), `motos` (elegir moto), `box` (salir del garaje, vuelta lanzada y volver), `taller` (puesta a punto), `caidas` (margen, avisos y vuelta a la pista) y `marco` (el juego dentro de otra página).
 
 ## Carpetas
 

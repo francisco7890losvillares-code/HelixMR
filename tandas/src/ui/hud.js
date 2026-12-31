@@ -5,6 +5,8 @@ import { corte } from './corte.js';
 const $ = (s) => document.querySelector(s), clamp = (x, a, b) => (x < a ? a : x > b ? b : x), G = 180 / Math.PI, TAU = 2 * Math.PI;
 const C = { lima: '#8fdc34', papel: '#f4f3ec', gris: '#b9c0b5', ambar: '#ffc233', rojo: '#ff4a35', tinta: '#0c0f0c', via: 'rgba(244,243,236,.17)', vidrio: 'rgba(11,14,12,.64)' };
 const FT = '"Saira Condensed", "Arial Narrow", sans-serif', FC = '"Tandas Cifras", "Saira Condensed", "Arial Narrow", sans-serif', TOPE = 17000, A0 = 140 / G, AB = 260 / G;
+/** Lo que hay que hacer para no irse al suelo, según lo que se esté pidiendo de más. */
+const SALVATE = { freno: '¡Suelta el freno!', gas: '¡Cierra gas!', tierra: '¡Endereza la moto!', carenado: '¡Endereza la moto!' };
 const nodo = (t, c, h) => { const e = document.createElement(t); if (c) e.className = c; if (h !== undefined) e.textContent = h; return e; };
 /** Color de la goma según su temperatura: azul fría, verde en su punto, roja pasada. */
 export function colorGoma(T, op) { const P = [[20, [84, 140, 235]], [op - 34, [92, 180, 238]], [op - 17, [120, 208, 128]], [op, [143, 220, 52]], [op + 12, [255, 194, 51]], [op + 28, [255, 74, 53]]]; let i = 0; while (i < P.length - 2 && T > P[i + 1][0]) i++; const f = clamp((T - P[i][0]) / (P[i + 1][0] - P[i][0]), 0, 1); return `rgb(${P[i][1].map((v, k) => Math.round(v + f * (P[i + 1][1][k] - v))).join(',')})`; }
@@ -25,7 +27,7 @@ export class Hud {
   constructor(circuito) {
     this.c = circuito; this.n = 0; this.boxes = 0; this.perfil = [{}, {}]; this.max = [0, 0]; this.txt = {}; this.pico = [0, 0]; this.dial = new Lamina('#cuadrante', 264, 264); this.inc = new Lamina('#inclinometro', 172, 132); this.gom = new Lamina('#telemetria', 300, 138); this.pla = new Lamina('#mapa', 196, 146);
     const { x, y, n } = circuito, x0 = Math.min(...x), x1 = Math.max(...x), y0 = Math.min(...y), y1 = Math.max(...y), e = Math.min(168 / (x1 - x0), 118 / (y1 - y0)), ox = (196 - (x1 - x0) * e) / 2, oy = (146 - (y1 - y0) * e) / 2; this.X = (p) => ox + (p - x0) * e; this.Y = (p) => 146 - oy - (p - y0) * e; this.via = new Path2D(); for (let i = 0; i < n; i += 4) this.via[i ? 'lineTo' : 'moveTo'](this.X(x[i]), this.Y(y[i])); this.via.closePath();
-    this.t = { actual: $('#t-actual'), mejor: $('#t-mejor'), ultima: $('#t-ultima'), vuelta: $('#t-vuelta'), dif: $('#t-dif'), curva: $('#c-num'), dist: $('#c-dist') }; this.sect = [...document.querySelectorAll('#t-sectores i')]; this.aviso_ = $('#aviso');
+    this.t = { actual: $('#t-actual'), mejor: $('#t-mejor'), ultima: $('#t-ultima'), vuelta: $('#t-vuelta'), dif: $('#t-dif'), curva: $('#c-num'), dist: $('#c-dist') }; this.sect = [...document.querySelectorAll('#t-sectores i')]; this.aviso_ = $('#aviso'); this.apuro_ = { e: $('#apuro'), t: $('#apuro b'), v: $('#apuro i') };
     // electrónica: una línea por ajuste, con tantas marcas como niveles
     const caja = $('#elec'); this.el = {}; caja.replaceChildren(...AJUSTES.map(a => { const li = nodo('li'), p = nodo('span', 'niv'), num = nodo('em', 'num'), m = Array.from({ length: a.max }, () => nodo('i')); p.append(...m); li.append(nodo('b', '', a.sigla), p, num); this.el[a.id] = { li, m, num, v: -1, luz: false }; return li; }));
     this.dice = $('#e-dice'); this.tac = { sigla: $('#t-ajuste b'), num: $('#t-ajuste em') };
@@ -48,6 +50,9 @@ export class Hud {
 
   /** Mensaje grande arriba al centro. tipo: '', 'bien', 'mal'. */
   aviso(t, tipo = '', ms = 2600) { const e = this.aviso_; e.textContent = t; e.className = 'on ' + tipo; clearTimeout(this._av); this._av = setTimeout(() => { e.className = tipo; }, ms); }
+
+  /** A punto de caerse: lo que hay que hacer y, en la barra, el margen que queda (1 = todo). Con de = null se quita. */
+  apura(de, queda) { const q = this.apuro_; this.clase(q.e, de ? (queda < .4 ? 'on mal' : 'on') : ''); if (!de) return; if (q.t.textContent !== SALVATE[de]) q.t.textContent = SALVATE[de]; q.v.style.transform = `scaleX(${clamp(queda, 0, 1).toFixed(3)})`; }
 
   /** Niveles de la electrónica. como: undefined (sólo refresca), 'elige', 'cambia' o 'tope' (ya no hay más). */
   electronica(ay, sel, como) {
@@ -98,7 +103,7 @@ export class Hud {
     for (let a = -60; a <= 60; a += 15) { const s = Math.sin(a / G), k = -Math.cos(a / G), l = a % 30 ? 5 : 9; g.strokeStyle = 'rgba(244,243,236,.55)'; g.lineWidth = a ? 1.2 : 2; g.beginPath(); g.moveTo(cx + s * 78, cy + k * 78); g.lineTo(cx + s * (78 - l), cy + k * (78 - l)); g.stroke(); } g.strokeStyle = 'rgba(244,243,236,.35)'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(22, cy + 1); g.lineTo(150, cy + 1); g.stroke();
   }
   inclina(m) {
-    const g = this.inc.limpia((f) => this._fondoInc(f)), cx = 86, cy = 101, l = m.lean * G, M = this.max, ab = Math.abs(l), T = Math.min(61, m.topeLean * G); if (!m.caida) { if (l > M[1]) M[1] = l; if (l < -M[0]) M[0] = -l; } const col = m.caida || (m.red < .72 && ab > 20) ? C.rojo : ab > T - 6 ? C.ambar : C.lima, v = clamp(l, -62, 62);
+    const g = this.inc.limpia((f) => this._fondoInc(f)), cx = 86, cy = 101, l = m.lean * G, M = this.max, ab = Math.abs(l), T = Math.min(61, m.topeLean * G); if (!m.caida) { if (l > M[1]) M[1] = l; if (l < -M[0]) M[0] = -l; } const col = m.caida || m.apuro.nivel > .12 ? C.rojo : ab > T - 6 || (m.red < .72 && ab > 20) ? C.ambar : C.lima, v = clamp(l, -62, 62);
     g.strokeStyle = 'rgba(255,74,53,.34)'; g.lineWidth = 7; for (const s of [-1, 1]) { g.beginPath(); g.arc(cx, cy, 84, -Math.PI / 2 + Math.min(s * T, s * 62) / G, -Math.PI / 2 + Math.max(s * T, s * 62) / G); g.stroke(); }   // hasta aquí deja tumbar la moto
     if (ab > .6) { g.strokeStyle = col; g.lineWidth = 7; g.beginPath(); g.arc(cx, cy, 84, -Math.PI / 2 + Math.min(0, v) / G, -Math.PI / 2 + Math.max(0, v) / G); g.stroke(); }
     g.fillStyle = C.papel; for (const a of [-M[0], M[1]]) if (Math.abs(a) > 4) { const q = clamp(a, -62, 62) / G; g.save(); g.translate(cx + Math.sin(q) * 84, cy - Math.cos(q) * 84); g.rotate(q); g.fillRect(-1.3, -5.5, 2.6, 11); g.restore(); }

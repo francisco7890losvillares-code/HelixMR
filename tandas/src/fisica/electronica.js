@@ -4,7 +4,7 @@
  * Las tablas de abajo son lo que cada nivel mueve dentro de moto.js; el índice es el nivel.
  */
 export const AJUSTES = [
-  { id: 'tc', sigla: 'TC', nombre: 'Control de tracción', min: 0, max: 5, dice: ['Quitado: la rueda patina lo que le pidas', 'Deja derrapar: tumbado, el gas a fondo tira', 'Deja patinar un poco: a la salida, abre con tacto', 'Equilibrado para pista, con las gomas calientes', 'Corta pronto: aguanta también con las gomas frías', 'Corta al mínimo patinazo'] },
+  { id: 'tc', sigla: 'TC', nombre: 'Control de tracción', min: 0, max: 5, dice: ['Quitado: la rueda patina lo que le pidas', 'Deja derrapar: tumbado, abre gas con tacto', 'Deja patinar un poco: ojo a la salida con las gomas frías', 'Equilibrado para pista, con las gomas calientes', 'Corta pronto: aguanta también con las gomas frías', 'Corta al mínimo patinazo'] },
   { id: 'abs', sigla: 'ABS', nombre: 'ABS', min: 0, max: 3, dice: ['Quitado: si te pasas de freno, te caes', 'Sólo delante: la trasera puede bloquear y levantarse', 'Pista: frena fuerte en recto; tumbado, suelta', 'Calle: cuida el freno también con la moto tumbada'] },
   { id: 'cab', sigla: 'AC', nombre: 'Anticaballito', min: 0, max: 3, dice: ['Quitado: puede volcar hacia atrás', 'Deja levantar la rueda', 'La rueda apenas se despega', 'La rueda, siempre en el suelo'] },
   { id: 'fm', sigla: 'FM', nombre: 'Freno motor', min: 1, max: 5, dice: ['', 'Casi no retiene al cortar gas', 'Retiene poco', 'Equilibrado', 'Retiene bastante', 'Retiene al máximo: sólo con cortar gas ya frena'] },
@@ -25,6 +25,22 @@ export const ABS = { desliza: [9, 0.120, 0.100, 0.085], tras: [0, 0, 1, 1], alza
 /** Red del límite de inclinación: parte del agarre gastada en freno (delante) o en gas (detrás) con la que empieza a faltar y con la que ya no hay. */
 export const RED = { freno: [0.12, 0.38], gas: [0.30, 0.58] };
 
+/**
+ * Salvada: el piloto no suelta la moto en cuanto se pide de más. Mientras aguanta, dosifica él el freno y el gas a lo que queda de
+ * agarre y sostiene la moto con la rodilla; si se insiste, se acaba el aguante y se va al suelo. El índice es el nivel de la ayuda.
+ * aguanta: segundos que da de sí pidiendo el doble (o más) de lo que hay; repone: lo que tarda en recuperarlo entero (s);
+ * avisa y pita: parte gastada con la que se enciende el aviso y con la que además suena; calla: con la que se apaga;
+ * patina: uso del agarre con el que el gas empieza a gastar, y cuánto más hace falta para que gaste del todo;
+ * hunde: en la grava, inclinación pedida (rad) con la que empieza a gastar, cuánta más hace falta para gastar del todo, a qué ritmo,
+ * y entre qué velocidades (m/s) va creciendo, que despacio no tira. Con el aguante entero,
+ * apoya: cuánto cuenta el freno con lo que la trasera sujeta de lado; endereza: par (Nm) con el que corrige una cruzada;
+ * roza: carga de más (N) que admite el carenado al tocar el suelo; clava: deslizamiento de la trasera al retener con el que
+ * empieza a dar un poco de gas y a soltar el freno de atrás, y cuánto.
+ */
+export const SALVA = { aguanta: [0, 0.8, 2.2, 4.0], repone: [1, 2.0, 1.3, 0.8], avisa: [1, 0.30, 0.38, 0.55], pita: [1, 0.45, 0.55, 0.70], calla: 0.12, patina: [1.2, 0.3], hunde: [0.45, 0.35, 1.1, 9, 24], apoya: 0.75, endereza: 600, roza: 3000, clava: [0.012, 14] };
+/** Lo que gasta el aguante cada nivel de ABS al frenar tumbado: con el más alto, el freno no puede con la moto. */
+export const GASTA = [2, 1.4, 1, 0];
+
 /** Anticaballito: altura (m) que deja a la rueda, carga (N) que intenta guardar delante y cuánto cuida la dirección. */
 export const CAB = { alza: [9, 0.22, 0.075, 0.0], carga: [0, 0, 0, 330], guia: [0, 0.45, 1, 1] };
 
@@ -36,6 +52,6 @@ export const RETIENE = [0, 0.35, 0.65, 1, 1.25, 1.42], SUAVIZA = [0, 1, 1, 1, 0.
 export const POTENCIA = { par: [1, 0.68, 0.90, 1], puno: [0, 0.42, 0.18, 0], retardo: [0.018, 0.075, 0.035, 0.018] };
 
 /** Reglaje con el que rueda la moto si nadie dice otra cosa. */
-export const BASE = { tc: 3, abs: 2, cab: 2, fm: 3, pot: 3 };
-export const TODO = { tc: 5, abs: 3, cab: 3, fm: 3, pot: 3 };
-export const NADA = { tc: 0, abs: 0, cab: 0, fm: 3, pot: 3 };
+export const BASE = { tc: 3, abs: 2, cab: 2, fm: 3, pot: 3, salva: 2 };
+export const TODO = { tc: 5, abs: 3, cab: 3, fm: 3, pot: 3, salva: 3 };
+export const NADA = { tc: 0, abs: 0, cab: 0, fm: 3, pot: 3, salva: 0 };

@@ -10,8 +10,8 @@ const G = 9.81, clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 const suave = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const lleva = (x, obj, sube, baja, dt) => (obj > x ? Math.min(obj, x + sube * dt) : Math.max(obj, x - baja * dt));
 
-/** Lo que afloja solo un freno o un gas de todo o nada (tecla o pedal en pantalla) al tumbar, y lo que corrige de golpe una tecla de dirección (m/s² de lado, y más si se mantiene). */
-export const DOSIS = { freno: [0.45, 0.25], gas: [0.10], corrige: [6, 6] };
+/** Lo que afloja solo un freno o un gas de todo o nada (tecla o pedal en pantalla) al tumbar, qué parte de eso aflojan los gatillos de un mando, y lo que corrige de golpe una tecla de dirección (m/s² de lado, y más si se mantiene). */
+export const DOSIS = { freno: [0.45, 0.25], gas: [0.10], mando: 0.6, corrige: [6, 6] };
 
 export class Asistente {
   constructor(circuito, moto) {
@@ -69,6 +69,7 @@ export class Asistente {
       const s = op.asistida && V > 3 ? this.sigue(g) : null; obj = s === null ? directo : directo + (s - directo) * suave(4, 9, V);
       const r = ent.analogico || s !== null ? 5 : g === 0 ? 2.2 : obj * this.obj < 0 ? 3.4 : 2.0; this.obj = lleva(this.obj, obj, r, r, dt);
     }
+    if ((op.guiado || op.asistida) && (m.del.suelo.tipo === 3 || m.tras.suelo.tipo === 3)) { const x = 0.32 + (op.guiado ? 0 : 0.75 * Math.abs(g)); this.obj = clamp(this.obj, -x, x); }   // en la grava, la ayuda no tumba por su cuenta
     ctl.lean = this.obj; if (!op.guiado) guia.pide = this.obj;
 
     // --- gas y frenos
@@ -77,7 +78,8 @@ export class Asistente {
     // Una tecla o un pedal en la pantalla no miden: tumbado, el gas y el freno entran más despacio, para poder soltar a tiempo, y el
     // freno aprieta menos, ya desde que se pide la curva. No llega a salvar: si no se suelta, la rueda se va igual
     const todo = dig || ent.dedo, tumba = suave(0.30, 0.80, inc), D = DOSIS;
-    if (todo) { fre *= 1 - D.freno[0] * suave(0.26, 0.80, Math.max(inc, 0.9 * Math.abs(this.obj))) - D.freno[1] * suave(0.78, 1.0, inc); gas *= 1 - D.gas[0] * suave(0.62, 0.95, inc); }
+    const bl = todo ? 1 : op.guiado || op.asistida ? D.mando : 0;
+    if (bl) { fre *= 1 - bl * (D.freno[0] * suave(0.26, 0.80, Math.max(inc, 0.9 * Math.abs(this.obj))) + D.freno[1] * suave(0.78, 1.0, inc)); gas *= 1 - bl * D.gas[0] * suave(0.62, 0.95, inc); }
     this.gas = lleva(this.gas, gas, todo ? 4.2 - 2.0 * tumba : 12, todo ? 9 : 14, dt); this.freno = lleva(this.freno, fre, todo ? 4.5 - 3.1 * tumba : 12, todo ? 9 : 14, dt); this.tras = lleva(this.tras, ent.tras, 5, 9, dt);
     gas = this.gas; fre = this.freno;
     if (op.frenada && V > 8) { // frena y corta gas cuando se llega pasado a la curva

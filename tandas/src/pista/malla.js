@@ -46,11 +46,13 @@ export function mallaPista(c) {
       for (let k = i0; k <= i1; k++) {
         const i = k % n, s = k === n ? c.L : c.s[i], g0 = c.g0[l][i], g1 = c.g1[l][i], bo = c.borde[l][i], tr = c.trans[l][i], hay = g1 > g0 + 0.3, fin = finFranja(c, l, i);
         // columnas: borde, pie del piano, inicio, centro y fin de la grava (o reparto regular), franja y transición
-        const m = Math.min(g0, bo * 0.45), a = hay ? g1 : bo * 0.72, cols = [0, 1.25, m, (m + a) / 2, a, Math.max(a + 0.4, bo), bo + tr * 0.25, fin].map((v, j) => Math.max(v, j * 0.25));
+        const m = Math.min(g0, bo * 0.45), a = hay ? g1 : bo * 0.72, cols = [0, 1.25, m, (m + a) / 2, a, Math.max(a + 0.4, bo), bo + tr * 0.25, fin], wp = c.piano[l][i];
+        for (let j = 1; j < cols.length; j++) cols[j] = Math.max(cols[j], cols[j - 1] + (j < 7 ? 0.08 : 0));
         const f = [];
         for (const q of cols) {
           const d = sg * (w + q); c.punto(i, d, p);
           const llano = q <= bo; if (!llano) p[2] = c.altura(p[0], p[1]) - (c.box?.tapa(p[0], p[1]) ? 0.16 : 0);      // dentro del edificio de boxes se hunde: así no asoma por el suelo del garaje ni por la acera
+          if (q > wp) p[2] += c.talud(wp, q);                                          // la tierra, arrimada al canto del piano
           const N = llano ? nrm(i, d) : nTer(p[0], p[1]); const sdf = hay ? Math.min(q - g0, g1 - q) : -6;
           f.push(B.v(p[0], p[1], p[2], N[0], N[1], N[2], { aG: [sdf, q, s, l] }));
         }

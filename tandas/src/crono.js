@@ -30,6 +30,8 @@ export class Crono {
 
   borra() { this.mejor = null; this.dif = null; try { localStorage.removeItem(this.clave); } catch { /* sin memoria local */ } }
   anula() { if (!this.corriendo || !this.valida) return false; this.valida = false; return true; }
+  /** La moto ha vuelto atrás, a s, sin parar el reloj: lo que venga desde ahí se apunta de nuevo. Con vale, la vuelta que se había anulado al salirse cuenta otra vez. */
+  atras(s, vale) { this.s = s; if (!this.corriendo) return; this.ref.length = Math.min(this.ref.length, 1 + Math.floor(Math.max(0, s) / PASO)); if (vale) this.valida = true; }
 
   /** Pose del fantasma (mejor vuelta) en el instante actual, o null. */
   fantasma() {
