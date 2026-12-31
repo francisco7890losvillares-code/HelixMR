@@ -24,6 +24,9 @@ export function leeModelo(bytes) {
   return { meta: cab.meta, nodos };
 }
 
+/** Luz del ambiente que le llega a la moto: 1 al aire libre y menos, y más cálida, dentro del garaje. */
+export const INTERIOR = { value: new THREE.Vector3(1, 1, 1) };
+
 /** Colores que cambian con la decoración: ranuras 1 a 7 (xyz = color lineal, w = metalizado). La 0 usa el color del vértice. */
 export const creaPaleta = () => ({ value: Array.from({ length: 8 }, () => new THREE.Vector4(1, 1, 1, 0)) });
 export function ponPaleta(pal, L) { const c = new THREE.Color(); L.forEach((q, i) => { const [h, m = 0] = Array.isArray(q) ? q : [q]; c.set(h); pal.value[i + 1].set(c.r, c.g, c.b, m); }); }
@@ -62,9 +65,9 @@ export function parcheVertices(m, extra, { paleta = null, acabados = true } = {}
   if (paleta) (m.defines ??= {}).CON_PALETA = ''; if (!acabados) (m.defines ??= {}).SIN_ACABADO = '';
   // el reverso de los paneles es plástico negro sin pintar
   m.onBeforeCompile = (s, r) => {
-    if (paleta) s.uniforms.uPal = paleta;
+    if (paleta) s.uniforms.uPal = paleta; s.uniforms.uInterior = INTERIOR;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aC, aM; varying vec4 vC, vM; varying vec3 vO; flat varying float vF;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvC = aC; vM = aM; vO = position; vF = aM.w * 255.;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec4 vC, vM; varying vec3 vO; flat varying float vF;\n#ifdef CON_PALETA\nuniform vec4 uPal[ 8 ];\n#endif`).replace('void main() {', ACABADOS + '\nvoid main() {')
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec4 vC, vM; varying vec3 vO; flat varying float vF; uniform vec3 uInterior;\n#ifdef CON_PALETA\nuniform vec4 uPal[ 8 ];\n#endif`).replace('void main() {', ACABADOS + '\nvoid main() {')
       .replace('#include <color_fragment>', CUERPO)
       .replace('#include <roughnessmap_fragment>', `float roughnessFactor = reves ? 0.75 : clamp( roughness * vC.a + rA, .04, 1. );
 #ifndef USE_CLEARCOAT
@@ -72,11 +75,11 @@ if ( ! reves ) roughnessFactor = mix( roughnessFactor, .17, vM.z * .9 );   // si
 #endif`).replace('#include <metalnessmap_fragment>', 'float metalnessFactor = reves ? 0. : max( vM.x, mA );')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif ( hA != 0. ) normal = inclina( normal, hA, faceDirection );')
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n#ifdef USE_CLEARCOAT\nmaterial.clearcoat *= reves ? 0. : vM.z;\n#endif')
-      .replace('#include <aomap_fragment>', `float ao = vM.y; reflectedLight.indirectDiffuse *= ao;
+      .replace('#include <aomap_fragment>', `float ao = vM.y; reflectedLight.indirectDiffuse *= ao * uInterior;
 #if defined( USE_CLEARCOAT )
-clearcoatSpecularIndirect *= clamp( pow( saturate( dot( geometryClearcoatNormal, geometryViewDir ) ) + ao, 1.2 ) - 1. + ao, 0., 1. );
+clearcoatSpecularIndirect *= clamp( pow( saturate( dot( geometryClearcoatNormal, geometryViewDir ) ) + ao, 1.2 ) - 1. + ao, 0., 1. ) * uInterior;
 #endif
-reflectedLight.indirectSpecular *= computeSpecularOcclusion( saturate( dot( geometryNormal, geometryViewDir ) ), ao, material.roughness );`);
+reflectedLight.indirectSpecular *= uInterior * computeSpecularOcclusion( saturate( dot( geometryNormal, geometryViewDir ) ), ao, material.roughness );`);
     extra?.(s, r);
   }; return m;
 }

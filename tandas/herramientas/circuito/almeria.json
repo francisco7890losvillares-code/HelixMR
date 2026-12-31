@@ -198,5 +198,19 @@
    175,
    250
   ]
- ]
+ ],
+ "_garaje": "Box abierto en la fachada del edificio de boxes. desde/hasta: la fachada, en el sentido de la marcha (el edificio queda a la izquierda); puerta: metros desde el principio hasta el centro de la puerta",
+ "garaje": {
+  "desde": [
+   96.6,
+   -131.4
+  ],
+  "hasta": [
+   60.7,
+   -90.8
+  ],
+  "puerta": 17.25,
+  "ancho": 4.5,
+  "fondo": 9
+ }
 }

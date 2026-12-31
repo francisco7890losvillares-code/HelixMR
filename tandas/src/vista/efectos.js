@@ -1,6 +1,6 @@
 /** Humo, polvo, chispas, marcas de goma, línea de trazada y visera del casco. */
 import * as THREE from 'three';
-import { SOL } from './nucleo.js';
+import { SOL, lienzoTextura } from './nucleo.js';
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 
 /** Partículas en un búfer circular: la CPU sólo escribe las que nacen; el movimiento lo hace la GPU. */
@@ -36,6 +36,19 @@ export class Marcas {
     this.P.addUpdateRange(i * 12, 12); this.C.addUpdateRange(i * 16, 16); this.toca = true; this.ult[k] = q;
   }
   actualiza() { if (this.toca) { this.P.needsUpdate = this.C.needsUpdate = true; this.toca = false; } }   // three borra los tramos al subirlos
+}
+
+/** Penumbra bajo la moto: el cielo que ella misma le tapa al suelo. Es lo que la pega al asfalto donde no da el sol. */
+export class Penumbra {
+  constructor(escena) {
+    const t = lienzoTextura(64, 64, (g) => { const q = g.createRadialGradient(32, 32, 2, 32, 32, 31); [[0, 1], [.35, .82], [.65, .36], [1, 0]].forEach(([a, o]) => q.addColorStop(a, `rgba(0,0,0,${o})`)); g.fillStyle = q; g.fillRect(0, 0, 64, 64); }, { aniso: 4 }), g = new THREE.BufferGeometry(); this.P = new THREE.BufferAttribute(new Float32Array(12), 3); g.setAttribute('position', this.P); g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2)); g.setIndex([0, 1, 2, 0, 2, 3]);
+    this.m = new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -10 }); this.o = new THREE.Mesh(g, this.m); this.o.frustumCulled = false; this.o.renderOrder = 1; escena.add(this.o);
+  }
+  /** Va de rueda a rueda y se corre hacia el lado al que se tumba la moto. */
+  actualiza(m, fuerza) {
+    this.o.visible = !m.caida; if (m.caida) return; const A = m.tras, B = m.del, x0 = m.p[0] + A.c[0], y0 = m.p[1] + A.c[1], x1 = m.p[0] + B.c[0], y1 = m.p[1] + B.c[1], L = Math.hypot(x1 - x0, y1 - y0) || 1, ux = (x1 - x0) / L, uy = (y1 - y0) / L, l = Math.sin(m.lean), W = .36 + .16 * Math.abs(l), d = -.34 * l, a = this.P.array;
+    [[-.42, -W], [-.42, W], [L + .40, W], [L + .40, -W]].forEach(([u, v], i) => { a[i * 3] = x0 + ux * u - uy * (v + d); a[i * 3 + 1] = (u < 0 ? A : B).suelo.z + .03; a[i * 3 + 2] = -(y0 + uy * u + ux * (v + d)); }); this.P.needsUpdate = true; this.m.opacity = fuerza;
+  }
 }
 
 /** Línea de trazada: verde = gas, ámbar = suelta, roja = frena, según la velocidad a la que se llega. */

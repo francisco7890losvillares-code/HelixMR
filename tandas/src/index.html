@@ -30,7 +30,7 @@
 <main id="menu" class="panel" hidden>
   <div class="dentro">
     <div class="cab"><h1>Tandas</h1><div class="menor"><claude-share hidden><button type="button">Compartir</button></claude-share><claude-comment hidden><button type="button">Comentar</button></claude-comment></div></div>
-    <section><div class="cab"><h2 id="l-moto">Moto</h2><button id="ver-moto" type="button">Verla de cerca y elegir colores</button></div><div id="motos" class="fila" role="radiogroup" aria-labelledby="l-moto"></div><p id="ficha"></p></section>
+    <section><div class="cab"><h2 id="l-moto">Moto</h2><div class="enlaces"><button id="ver-moto" type="button">Verla y elegir colores</button><button data-abre="reglaje" type="button">Puesta a punto</button></div></div><div id="motos" class="fila" role="radiogroup" aria-labelledby="l-moto"></div><p id="ficha"></p></section>
     <section class="circuito"><div><h2 id="l-circ">Circuito</h2><p class="gordo">Circuito de Almería</p><p id="f-circ"></p></div><svg id="trazado" viewBox="0 0 200 150" aria-hidden="true"></svg></section>
     <section><h2 id="l-nivel">Nivel</h2><div id="niveles" class="seg" role="radiogroup" aria-labelledby="l-nivel"></div><p id="t-nivel"></p></section>
     <section><h2 id="l-cam">Cámara</h2><div id="cams" class="seg" role="radiogroup" aria-labelledby="l-cam"></div></section>
@@ -45,7 +45,7 @@
   <div class="acciones"><button id="v-piloto" type="button">Con piloto</button><button id="v-fin" class="principal" type="button">Hecho</button></div>
 </div>
 
-<dialog id="pausa"><h2>En pausa</h2><div class="lista"><button id="seguir" class="principal" type="button">Seguir</button><button id="p-recolocar" type="button">Volver a la pista</button><button id="p-reiniciar" type="button">Empezar de nuevo</button><button data-abre="ajustes" data-ficha="electronica" type="button">Electrónica y ajustes</button><button data-abre="ajustes" data-ficha="controles" type="button">Controles</button><button id="p-completa" type="button">Pantalla completa</button><button id="p-menu" type="button">Salir al menú</button></div></dialog>
+<dialog id="pausa"><h2>En pausa</h2><div class="lista"><button id="seguir" class="principal" type="button">Seguir</button><button id="p-recolocar" type="button">Volver a la pista</button><button id="p-box" type="button">Volver al box<small hidden>Monta los cambios de la puesta a punto</small></button><button id="p-lanzada" type="button">Vuelta lanzada</button><button data-abre="reglaje" type="button">Puesta a punto</button><button data-abre="ajustes" data-ficha="electronica" type="button">Electrónica y ajustes</button><button data-abre="ajustes" data-ficha="controles" type="button">Controles</button><button id="p-completa" type="button">Pantalla completa</button><button id="p-menu" type="button">Salir al menú</button></div></dialog>
 
 <dialog id="ajustes"><h2>Ajustes</h2><div id="a-fichas" role="tablist" aria-label="Ajustes"></div>
   <div id="a-cuerpo">
@@ -56,6 +56,15 @@
     <div id="a-sonido" role="tabpanel" aria-labelledby="f-sonido"></div>
   </div>
   <div class="fijo"><button class="cierra principal" type="button">Hecho</button></div></dialog>
+
+<dialog id="reglaje"><h2>Puesta a punto</h2><p id="r-moto"></p><div id="r-fichas" role="tablist" aria-label="Partes de la moto"></div>
+  <div id="r-cuerpo">
+    <div id="r-gomas" role="tabpanel" aria-labelledby="g-gomas"><div id="r-goma" role="radiogroup" aria-label="Neumático"></div><p id="r-goma-dice"></p></div>
+    <div id="r-del" role="tabpanel" aria-labelledby="g-del"></div>
+    <div id="r-tras" role="tabpanel" aria-labelledby="g-tras"></div>
+    <div id="r-resto" role="tabpanel" aria-labelledby="g-resto"></div>
+  </div>
+  <div class="fijo"><button id="r-serie" type="button">Dejarlo de serie</button><button id="r-luego" type="button" hidden>Montarlo luego</button><button id="r-hecho" class="principal" type="button">Hecho</button></div></dialog>
 
 <dialog id="creditos"><h2>Datos y créditos</h2><p id="atribucion"></p><p>Letra: Saira Condensed, de Omnibus-Type, con licencia OFL. Motor gráfico: three.js, con licencia MIT.</p><p>Proyecto de aficionado, sin relación con Kawasaki ni con el Circuito de Almería. Las motos, el piloto y el entorno están modelados para este juego; los anunciantes del muro son inventados. La ficha de la ZX-6R usa datos de catálogo, y lo que el fabricante no publica (inercias, muelles, agarre de la goma) está estimado.</p><p>La ZX-6R Cup 2004 está basada en el mod «ZX6R CUP V0.1» de X1mk_Z3 para GP Bikes: de él salen sus datos y su aspecto. El modelo, los dibujos y el sonido se han hecho de nuevo para este juego, sin usar sus archivos.</p><button class="cierra principal" type="button">Hecho</button></dialog>
 

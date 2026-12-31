@@ -4,6 +4,7 @@ import { geometria, lienzoTextura, textura } from './nucleo.js';
 import { materialAsfalto, materialBoxes, materialPiano, materialSuelo } from './suelos.js';
 import { mallaPista, mallaTerreno, mallaRelieve } from '../pista/malla.js';
 import { Obra, Placas } from './obra.js';
+import { garaje, ALTO } from './garaje.js';
 import { ruido } from '../pista/circuito.js';
 
 const dentro = (pol, x, y) => { let r = false; for (let i = 0, j = pol.length - 1; i < pol.length; j = i++) { const a = pol[i], b = pol[j]; if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) r = !r; } return r; };
@@ -50,8 +51,8 @@ export async function crearEscenario(escena, c, img, cal) {
   const vj = fijo(V.malla(new THREE.MeshStandardMaterial({ map: reja, transparent: true, depthWrite: false, side: THREE.DoubleSide, roughness: .6, metalness: .3 })), false); vj.renderOrder = 3;
 
   // --- calle de boxes y marcas pintadas
-  fijo(new THREE.Mesh(geometria(calleBoxes(c)), materialBoxes(T)), false);
-  fijo(marcas(c, atlas), false);
+  const mB = materialBoxes(T); fijo(new THREE.Mesh(geometria(calleBoxes(c)), mB), false); if (c.box) fijo(new THREE.Mesh(geometria(acera(c)), mB), false);
+  fijo(marcas(c, atlas), false); if (c.box) grupo.add(garaje(c, { aniso: an }));
 
   if (cal.plantas > 0) vegetacion(c, plantas, fijo, cal.plantas, TE.altura);
   return { grupo, T, altura: TE.altura, obstaculos: c.datos.edificios.filter(b => Math.hypot(b[0][0] - 400, b[0][1]) < 900) };
@@ -74,7 +75,7 @@ function mapaSuperficies(c) {
     g.fillStyle = '#000'; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'lighter'; g.lineJoin = g.lineCap = 'round'; const e = W / ancho, X = (p) => (p[0] - x0) * e, Y = (p) => H - (p[1] - y0) * e;
     const traza = (p) => { g.beginPath(); p.forEach((q, i) => i ? g.lineTo(X(q), Y(q)) : g.moveTo(X(q), Y(q))); };
     for (const v of c.datos.vias) { const prin = /primary|secondary|trunk|tertiary/.test(v.t), serv = /service|unclassified/.test(v.t); g.strokeStyle = prin || (serv && v.p.length > 2) ? '#f00' : '#0c0'; g.lineWidth = (prin ? 8.5 : serv ? 5.5 : v.t === 'path' ? 2.4 : 4.2) * e; traza(v.p); g.stroke(); }
-    g.fillStyle = '#f00'; for (const p of c.datos.pavimento ?? []) { traza(p); g.closePath(); g.fill(); }
+    g.fillStyle = '#f00'; for (const p of [...c.datos.pavimento ?? [], ...c.box ? [[[-1, -2.6], [c.box.L + 1, -2.6], [c.box.L + 1, .6], [-1, .6]].map(q => c.box.punto(...q))] : []]) { traza(p); g.closePath(); g.fill(); }
     g.strokeStyle = '#d00'; g.lineWidth = 10.5 * e; for (const s of c.datos.otras_pistas) { traza(s); g.stroke(); }
     g.strokeStyle = '#f00'; g.lineWidth = 9 * e; traza(c.pit); g.stroke();
   }, { srgb: false }); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
@@ -88,11 +89,19 @@ function obras(c, O, Q, V) {
   // Edificio de boxes: planta baja con garajes a la calle de boxes, planta alta retranqueada y torre
   { const a = [177.9, -223.8], b = [93.4, -135.7], a2 = [165.5, -234.6], b2 = [85.3, -142.9], L = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L, r = Math.atan2(uy, ux), z = Math.max(alt(...a), alt(...b)) + 0.12, nx = -uy, ny = ux, F = 16, P = (t, f) => [a[0] + ux * t + nx * f, a[1] + uy * t + ny * f], C = (t, f) => P(t, f);
     const cen = C(L / 2, F / 2); O.caja(cen[0], cen[1], z - 1.2, L, F, 5.4, r, '#d2cfc6', '#a8a498'); const c2 = C(L / 2, F / 2 + 1.6); O.caja(c2[0], c2[1], z + 4.2, L - 4, F - 3.6, 3.3, r, '#dedbd3', '#8f8c84'); const c3 = C(L / 2, F / 2 + .6); O.caja(c3[0], c3[1], z + 7.5, L - 2, F - .8, .35, r, '#eceae4', '#b9b5ab');
-    Q.serie(P(L, -.03), P(0, -.03), z, 4.15, 5.1, [R.garaje, R.garaje, R.garaje2, R.garaje, R.garaje2]); Q.serie(P(L - 2, 3.35), P(2, 3.35), z + 4.25, 3.2, 5, R.ventana); Q.serie(P(2, F + .03), P(L - 2, F + .03), z, 4.1, 5, R.garaje); Q.serie(P(2, F - .15), P(L - 2, F - .15), z + 4.25, 3.2, 5, R.ventana);
+    // puertas a la calle de boxes: cada una a la altura del suelo que tiene delante. sin = la que queda abierta
+    const puertas = (a, b, alt0, modulo, regs, sin = -1) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(l / modulo)), S = (i) => [a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n]; for (let i = 0; i < n; i++) { if (i === sin) continue; const p = S(i), q = S(i + 1), h = Math.min(alt(...p), alt(...q)) - .02; Q.placa(p, q, h, h, alt0, regs[i % regs.length]); } };
+    puertas(P(L, -.03), P(0, -.03), 4.15, 5.1, [R.garaje, R.garaje, R.garaje2, R.garaje, R.garaje2]); Q.serie(P(L - 2, 3.35), P(2, 3.35), z + 4.25, 3.2, 5, R.ventana); Q.serie(P(2, F + .03), P(L - 2, F + .03), z, 4.1, 5, R.garaje); Q.serie(P(2, F - .15), P(L - 2, F - .15), z + 4.25, 3.2, 5, R.ventana);
     for (let t = 0; t <= L; t += 2.5) { const p = P(t, .12); O.caja(p[0], p[1], z + 4.2, .05, .05, 1.05, r, '#e8e6e0'); } for (const h of [.55, 1.02]) { const p = P(L / 2, .12); O.caja(p[0], p[1], z + 4.2 + h, L, .05, .05, r, '#e8e6e0'); }
     const k = P(L * .60, -.35), m = P(L * .60 - 13, -.35); Q.placa(P(L * .60 + 11, -.10), P(L * .60 - 11, -.10), z + 7.55, z + 7.55, 2.3, R.cartel, true);
     const tq = P(L - 7, 6.5); O.caja(tq[0], tq[1], z + 4, 9, 8.5, 6.6, r, '#d6d3ca'); O.caja(tq[0], tq[1], z + 13.4, 10.4, 9.8, .4, r, '#eceae4', '#b5b1a7'); { const h = z + 10.6, e = 4.4, f = 4.15, T = (u, v) => [tq[0] + ux * u + nx * v, tq[1] + uy * u + ny * v]; O.caja(tq[0], tq[1], h, 8.6, 8.1, 2.8, r, '#2c3a46'); Q.placa(T(e, -f), T(-e, -f), h, h, 2.8, R.cristal); Q.placa(T(-e, f), T(e, f), h, h, 2.8, R.cristal); Q.placa(T(-e, -f), T(-e, f), h, h, 2.8, R.cristal); Q.placa(T(e, f), T(e, -f), h, h, 2.8, R.cristal); }
-    const e1 = [93.4, -135.7], e2 = [60.7, -90.8], z2 = z; O.prisma([[87.9, -140.3], [51.4, -99.2], [60.7, -90.8], [96.6, -131.4]], z2 - 1.2, z2 + 3.9, '#cfccc3', '#a29e93'); Q.serie([60.75, -90.75], [96.65, -131.35], z2, 3.85, 5, [R.garaje, R.garaje2, R.garaje]); }
+    // anexo: la última puerta abierta es la nuestra
+    const B = c.box, an = [[87.9, -140.3], [51.4, -99.2], [60.7, -90.8], [96.6, -131.4]], f0 = [60.75, -90.75], f1 = [96.65, -131.35], n = Math.round(Math.hypot(f1[0] - f0[0], f1[1] - f0[1]) / 5); O.prisma(B ? B.hueco(an) : an, z - 1.2, z + 3.9, '#cfccc3', '#a29e93'); puertas(f0, f1, 3.85, 5, [R.garaje, R.garaje2, R.garaje], B ? Math.floor((1 - B.centro / B.L) * n) : -1);
+    if (B) {
+      const w = B.t1 - B.t0, g = alt(...B.punto(B.centro, 0)), rr = Math.atan2(B.uy, B.ux), m = B.punto(B.centro, B.fondo / 2); O.caja(m[0], m[1], g + ALTO, w + .02, B.fondo, z + 3.9 - g - ALTO, rr, '#cfccc3', '#a29e93');
+      for (const [t, l, h0, h1] of [[B.t0 - .10, .20, -.3, ALTO + .16], [B.t1 + .10, .20, -.3, ALTO + .16], [B.centro, w + .02, ALTO, ALTO + .16]]) { const p = B.punto(t, -.05); O.caja(p[0], p[1], g + h0, l, .16, h1 - h0, rr, '#23282a'); }
+      Q.placa(B.punto(B.centro + 2.1, -.10), B.punto(B.centro - 2.1, -.10), g + ALTO + .24, g + ALTO + .24, .52, R.a0);
+    } }
   // Naves y edificios del entorno con su planta real
   const alto = { 1: 5.2, 2: 4.6, 3: 3.0, 5: 5.0, 8: 5.0, 9: 5.6, 10: 4.2, 11: 3.6, 12: 4.4, 13: 3.2 };
   E.forEach((b, i) => { if (i === 7 || Math.hypot(b[0][0] - 300, b[0][1] + 200) > 1300) return; const z = Math.min(...b.map(p => alt(...p))), Z = Math.max(...b.map(p => alt(...p))); O.prisma(b, z - .5, Z + (alto[i] ?? 4), ['#d8d2c4', '#cfc8b8', '#e2ddd2'][i % 3], i === 9 ? '#8b9189' : '#a8553c'); b.forEach((p, k) => { const q = b[(k + 1) % b.length], L = Math.hypot(q[0] - p[0], q[1] - p[1]); if (L < 7) return; const ar = b.reduce((s, a, j) => s + a[0] * b[(j + 1) % b.length][1] - b[(j + 1) % b.length][0] * a[1], 0) > 0, A = ar ? p : q, B = ar ? q : p, ox = (B[1] - A[1]) / L * .05, oy = -(B[0] - A[0]) / L * .05; Q.serie([A[0] + ox, A[1] + oy], [B[0] + ox, B[1] + oy], Z + .3, (alto[i] ?? 4) - .9, 5, i === 9 ? R.garaje : R.ventana); }); });
@@ -125,6 +134,14 @@ function calleBoxes(c) {
   const m = { pos: [], nor: [], uv: [], color: [], idx: [] }, W = c.anchoPit, cols = [[-W, 1], [-W + .14, 1], [-W + .16, 0], [0, 0], [W - .16, 0], [W - .14, 1], [W, 1]]; let s = 0;
   p.forEach((q, i) => { const a = p[Math.max(0, i - 1)], b = p[Math.min(p.length - 1, i + 1)], L = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = -(b[1] - a[1]) / L, ny = (b[0] - a[0]) / L; if (i) s += Math.hypot(q[0] - p[i - 1][0], q[1] - p[i - 1][1]);
     cols.forEach(([d, l]) => { const x = q[0] + nx * d, y = q[1] + ny * d; m.pos.push(x, c.altura(x, y) + .025, -y); m.nor.push(0, 1, 0); m.uv.push(s / 2, d / 2); m.color.push(...(l ? [9, 9, 8.5] : [2.5, 2.45, 2.3])); }); if (i) for (let j = 0; j + 1 < cols.length; j++) { const u = (i - 1) * cols.length + j, v = u + cols.length, P = m.pos; if (pisa((P[u * 3] + P[v * 3 + 3]) / 2, -(P[u * 3 + 2] + P[v * 3 + 5]) / 2)) continue; m.idx.push(u, v, u + 1, u + 1, v, v + 1); } });
+  return { pos: new Float32Array(m.pos), nor: new Float32Array(m.nor), idx: new Uint32Array(m.idx), attrs: { uv: { t: 2, v: new Float32Array(m.uv) }, color: { t: 3, v: new Float32Array(m.color) } } };
+}
+
+/** Acera de hormigón entre las puertas y el carril, con el sitio del box pintado. */
+function acera(c) {
+  const B = c.box, m = { pos: [], nor: [], uv: [], color: [], idx: [] }, blanco = [9, 9, 8.5], gris = [4.7, 4.6, 4.3], T = [-1.5]; for (let t = 0; t < B.L; t += 2) T.push(t); T.push(B.L + 1.2);
+  const tira = (ts, es, col, z) => { const k0 = m.pos.length / 3, n = es.length; ts.forEach((t, i) => { es.forEach((e, j) => { const p = B.punto(t, e); m.pos.push(p[0], c.altura(p[0], p[1]) + z, -p[1]); m.nor.push(0, 1, 0); m.uv.push(t / 2, e / 2); m.color.push(...col); if (i && j) { const u = k0 + (i - 1) * n + j - 1, v = u + n; m.idx.push(u, v, u + 1, u + 1, v, v + 1); } }); }); };
+  tira(T, [-1.95, -.9, .02], gris, .018); for (const t of [B.t0 - .12, B.t1]) tira([t, t + .12], [-1.7, -.9, 0], blanco, .024);
   return { pos: new Float32Array(m.pos), nor: new Float32Array(m.nor), idx: new Uint32Array(m.idx), attrs: { uv: { t: 2, v: new Float32Array(m.uv) }, color: { t: 3, v: new Float32Array(m.color) } } };
 }
 

@@ -3,6 +3,7 @@
  * ayudas de conducción que estén puestas. No toca la física: sólo decide gas, frenos e inclinación.
  */
 import { Autopiloto } from './pista/autopiloto.js';
+import { Salida } from './pista/box.js';
 import { ABS } from './fisica/electronica.js';
 
 const G = 9.81, clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
@@ -17,7 +18,9 @@ export class Asistente {
     this.c = circuito; this.m = moto; this.guia = new Autopiloto(circuito, moto, 0.9); this.pide = { gas: 0, frenoDel: 0, frenoTras: 0, lean: 0 }; this.reset();
   }
 
-  reset() { this.dura = 0; this._g = 0; this.pulsa = 0; this.lado = 0; this.obj = 0; this.gas = 0; this.freno = 0; this.tras = 0; this.guia.reset(); }
+  reset() { this.dura = 0; this._g = 0; this.pulsa = 0; this.lado = 0; this.obj = 0; this.gas = 0; this.freno = 0; this.tras = 0; this.salida = null; this.guia.reset(); }
+  /** La moto está en el garaje: hasta la trazada, la dirección la lleva la salida de boxes. */
+  desdeBox() { this.reset(); this.salida = new Salida(this.c.box, this.m); }
 
   /** Inclinación que pide la pista un poco por delante, a la velocidad actual (con signo; + derecha). */
   necesaria() {
@@ -54,7 +57,7 @@ export class Asistente {
   paso(dt, ent, ctl, op) {
     const { m, guia } = this, V = Math.max(0, m.vel), g = ent.giro, inc = Math.abs(m.lean);
     const lado = Math.abs(g) < 0.1 ? 0 : Math.sign(g); this.pulsa = lado && lado === this.lado ? this.pulsa + dt : 0; this.lado = lado;       // lo que se lleva empujando hacia el mismo lado
-    if (op.guiado) guia.desvio = lleva(guia.desvio, -4.2 * g, 3.4, 3.4, dt);          // el jugador elige la línea; la moto la sigue
+    if (op.guiado && !this.salida) { const w = this.c.datos.ancho / 2 - 0.45, z = this.c.traz[guia.o.i ?? 0]; guia.desvio = clamp(lleva(guia.desvio, -4.2 * g, 3.4, 3.4, dt), Math.min(0, -w - z), Math.max(0, w - z)); }          // el jugador elige la línea, sin salirse; la moto la sigue
     guia.ritmo = op.guiado ? 1 : op.asistida ? 0.93 : 0.96;                            // sin guía hace falta margen para corregir
     guia.mandos(dt, this.pide);
 
@@ -81,7 +84,9 @@ export class Asistente {
       const auto = this.pide.frenoDel; if (auto > 0.04 || guia.vObj < V - 0.8) { gas = Math.min(gas, this.pide.gas); fre = Math.max(fre, auto); }
     }
     fre *= 1 - ABS.reparto[m.ayudas.abs] * clamp((inc - 0.30) / 0.55, 0, 1);           // ABS de curva: tumbado reparte agarre
-    ctl.gas = fre > 0.05 ? 0 : gas; ctl.frenoDel = fre; ctl.frenoTras = Math.max(this.tras, fre * 0.26);
+    ctl.gas = fre > 0.05 ? 0 : gas; ctl.frenoDel = fre; ctl.frenoTras = Math.max(this.tras, fre * 0.26); ctl.giro = undefined;
+    if (this.salida) { if (!this.salida.paso(dt, ent, ctl, op)) this.salida = null; this.obj = ctl.lean; guia.pide = ctl.lean; }
+    if (V < 0.4 && ctl.gas < 0.02) ctl.frenoTras = Math.max(ctl.frenoTras, 0.35);           // parado en cuesta, el piloto pisa el freno
     return ctl;
   }
 }

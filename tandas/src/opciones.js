@@ -1,6 +1,7 @@
 /** Opciones del jugador, con tres niveles de ayudas ya preparados. */
 import { AJUSTES } from './fisica/electronica.js';
 import { MOTOS, DE_SERIE } from './motos/catalogo.js';
+import { limpia, igual, DE_FABRICA } from './fisica/reglaje.js';
 const CLAVE = 'tandas-opciones-2', ANTES = 'tandas-opciones-1';
 export const NIVELES = {
   facil: { nombre: 'Fácil', texto: 'La moto sigue la trazada y frena sola si llegas pasado. Tú pones el gas y eliges por dónde ir.', op: { direccion: 'guiada', frenada: true, cambio: 'auto', linea: true }, el: { tc: 4, abs: 3, cab: 3, fm: 3, pot: 3 } },
@@ -9,7 +10,7 @@ export const NIVELES = {
 };
 const tactil = () => { try { return matchMedia('(pointer: coarse)').matches; } catch { return false; } };
 export const ponNivel = (o, k) => Object.assign(o, NIVELES[k].op, NIVELES[k].el);
-export function porDefecto() { return { ...ponNivel({}, tactil() ? 'facil' : 'normal'), ajuste: 'tc', camara: 'tercera', calidad: 'auto', volumen: .8, telemetria: innerWidth > 1000, fantasma: true, marcador: 'completo', escalaHud: 1, zona: .09, curva: 1.3, vibra: true, pedales: 'der', moto: DE_SERIE, colores: 'verde', pinturas: {} }; }
+export function porDefecto() { return { ...ponNivel({}, tactil() ? 'facil' : 'normal'), ajuste: 'tc', camara: 'tercera', calidad: 'auto', volumen: .8, telemetria: innerWidth > 1000, fantasma: true, marcador: 'completo', escalaHud: 1, zona: .09, curva: 1.3, vibra: true, pedales: 'der', moto: DE_SERIE, colores: 'verde', pinturas: {}, reglajes: {} }; }
 
 /** Opciones guardadas. Las de la primera versión tenían el ABS y el anticaballito de sí o no y el control de tracción de 0 a 3. */
 function lee() {
@@ -24,6 +25,9 @@ export function carga() {
 /** Decoración de cada moto. La de la primera sigue en «colores», donde la guardaban las versiones con una sola moto. */
 export const colorDe = (o, id = o.moto) => (id === DE_SERIE ? o.colores : o.pinturas?.[id] ?? MOTOS[id].colores ?? o.colores);
 export const ponColor = (o, k, id = o.moto) => { if (id === DE_SERIE) o.colores = k; else o.pinturas = { ...o.pinturas, [id]: k }; };
+/** Puesta a punto de cada moto. Sólo se guarda la que se aparta de la de serie. */
+export const reglajeDe = (o, id = o.moto) => limpia(o.reglajes?.[id]);
+export const ponReglaje = (o, r, id = o.moto) => { const q = { ...o.reglajes }; delete q[id]; if (!igual(r, DE_FABRICA)) q[id] = limpia(r); o.reglajes = q; };
 export function guarda(o) { try { localStorage.setItem(CLAVE, JSON.stringify(o)); } catch { /* sin memoria local */ } }
 /** Nivel al que corresponden las ayudas puestas, o null si es una mezcla propia. La electrónica va aparte: se toca en marcha. */
 export const nivelDe = (o) => Object.keys(NIVELES).find(k => Object.entries(NIVELES[k].op).every(([a, b]) => o[a] === b || a === 'linea')) ?? null;

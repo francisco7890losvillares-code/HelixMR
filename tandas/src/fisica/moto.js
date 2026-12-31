@@ -166,7 +166,7 @@ export class Moto {
 
   /**
    * Un paso de simulación (1 ms).
-   * ctl: { gas, frenoDel, frenoTras, lean (rad, objetivo), cuerpoX }
+   * ctl: { gas, frenoDel, frenoTras, lean (rad, objetivo), giro (rad de manillar a paso de hombre, + izquierda; si falta, sale de lean) }
    * suelo(x, y, out): rellena out con altura, normal, agarre y tipo de superficie.
    */
   paso(dt, ctl, suelo) {
@@ -794,7 +794,7 @@ export class Moto {
     }
     const lento = 1 - suave(1.6, 5.0, Va);
     if (lento > 0) { // a paso de hombre se gira el manillar directamente
-      const obj = clamp(-ctl.lean * 0.9, -0.42, 0.42);
+      const obj = ctl.giro ?? clamp(-ctl.lean * 0.9, -0.42, 0.42);
       corr = corr * (1 - lento) + lento * (obj - this.delta);
       auth = Math.max(auth, lento);
     }
@@ -856,9 +856,10 @@ export class Moto {
   /** Al suelo. El motivo es lo que se estaba haciendo de más: freno, gas, tierra, vuelco (hacia atrás), volteo (hacia delante) o protecciones. */
   tirar(motivo) {
     if (this.caida) return;
-    if (motivo === 'carenado') {
-      const q = this.culpa, m = Math.max(q.freno, q.gas), R = this.R, morro = R[6];             // R[6] = seno del cabeceo: + morro arriba
-      motivo = Math.abs(this.lean) < 0.7 && morro > 0.6 ? 'vuelco' : Math.abs(this.lean) < 0.7 && morro < -0.5 ? 'volteo' : q.tierra > 0.05 ? 'tierra' : m < 0.05 ? 'carenado' : q.freno >= q.gas ? 'freno' : 'gas';
+    if (motivo !== 'protecciones') {
+      const q = this.culpa, m = Math.max(q.freno, q.gas), recta = Math.abs(this.lean) < 0.7, morro = this.R[6];             // R[6] = seno del cabeceo: + morro arriba
+      if (recta && Math.abs(morro) > 0.55) motivo = morro > 0 ? 'vuelco' : 'volteo';
+      else if (motivo === 'carenado') motivo = q.tierra > 0.05 ? 'tierra' : m < 0.05 ? 'carenado' : q.freno >= q.gas ? 'freno' : 'gas';
     }
     this.caida = true; this.tCaida = 0; this.motivo = motivo;
   }

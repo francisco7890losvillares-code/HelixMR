@@ -6,6 +6,8 @@
  * Coordenadas: x = este, y = norte, z = altura sobre la cota del circuito.
  * A lo largo de la pista se usan (s, d): distancia recorrida y separación del eje (+ = izquierda).
  */
+import { Box } from './box.js';
+
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 const suave = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 export const TIPO = { ASFALTO: 0, PIANO: 1, TIERRA: 2, GRAVA: 3, ESCAPE: 4 };
@@ -42,6 +44,7 @@ export class Circuito {
     this._correccion();
     this._escapatorias();
     this._curvas();
+    this.box = datos.garaje ? new Box(this) : null;
     this.suelo = this.suelo.bind(this);
   }
 
@@ -326,7 +329,9 @@ export class Circuito {
     return S;
   }
 
+  /** ¿Es la calle de boxes, su acera o el garaje? */
   enBoxes(px, py) {
+    if (this.box?.pisa(px, py)) return true;
     const p = this.pit, b = this._bp ?? (this._bp = p.reduce((a, q) => [Math.min(a[0], q[0]), Math.min(a[1], q[1]), Math.max(a[2], q[0]), Math.max(a[3], q[1])], [1e9, 1e9, -1e9, -1e9])), m = this.anchoPit;
     if (px < b[0] - m || py < b[1] - m || px > b[2] + m || py > b[3] + m) return false;
     for (let i = 0; i + 1 < p.length; i++) { const ax = p[i][0], ay = p[i][1], dx = p[i + 1][0] - ax, dy = p[i + 1][1] - ay, t = clamp(((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy), 0, 1); if ((px - ax - t * dx) ** 2 + (py - ay - t * dy) ** 2 < m * m) return true; }

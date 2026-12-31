@@ -8,7 +8,7 @@ export class Choques {
   constructor(c, edificios) {
     const w = c.datos.ancho / 2; this.c = c; this.w = w; this.muro = { a: c.L - 96, b: 118, d: w + 1.05, e: 0.14 };
     this.postes = [w + 1.05, -w - 3.2].map(d => { const p = c.punto(c.indice(2), d); return [p[0], p[1], 0.32]; });
-    this.casas = edificios.map(p => ({ p, x0: Math.min(...p.map(q => q[0])) - 1, x1: Math.max(...p.map(q => q[0])) + 1, y0: Math.min(...p.map(q => q[1])) - 1, y1: Math.max(...p.map(q => q[1])) + 1 }));
+    this.casas = edificios.map(e => c.box?.hueco(e) ?? e).map(p => ({ p, x0: Math.min(...p.map(q => q[0])) - 1, x1: Math.max(...p.map(q => q[0])) + 1, y0: Math.min(...p.map(q => q[1])) - 1, y1: Math.max(...p.map(q => q[1])) + 1 }));
     this.o = {}; this.r = { pen: 0, nx: 0, ny: 0 };
   }
 

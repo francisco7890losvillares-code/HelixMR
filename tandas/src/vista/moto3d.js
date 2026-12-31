@@ -2,23 +2,12 @@
 import * as THREE from 'three';
 import { parcheVertices, creaPaleta, ponPaleta } from './modelos.js';
 import { decoracion } from './decoraciones.js';
-import { lienzoTextura } from './nucleo.js';
+import { Gomas } from './goma3d.js';
 import { AJUSTES } from '../fisica/electronica.js';
 
 const aT = (p, o = new THREE.Vector3()) => o.set(p[0], p[2], -p[1]);              // diseño → three
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x), mezcla = (a, b, t) => a + (b - a) * t, suave = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
-
-/** Dibujo del neumático de pista: centro con pocas canaletas y hombros casi lisos. */
-function texturaGoma(aniso) {
-  const W = 512, H = 1024, pinta = (g, base, surco, brillo) => {
-    g.fillStyle = base; g.fillRect(0, 0, W, H); if (brillo) { const q = g.createLinearGradient(0, 0, 0, H); [[0, '#fff'], [.09, '#e9e9e9'], [.13, '#cfcfcf'], [.24, '#b2b2b2'], [.5, '#d2d2d2'], [.76, '#b2b2b2'], [.87, '#cfcfcf'], [.91, '#e9e9e9'], [1, '#fff']].forEach(a => q.addColorStop(...a)); g.fillStyle = q; g.fillRect(0, 0, W, H); }
-    else { const q = g.createLinearGradient(0, 0, 0, H); [[0, 'rgba(0,0,0,.35)'], [.10, 'rgba(0,0,0,.30)'], [.125, 'rgba(120,112,104,.20)'], [.30, 'rgba(110,104,98,.10)'], [.5, 'rgba(128,122,114,.24)'], [.70, 'rgba(110,104,98,.10)'], [.875, 'rgba(120,112,104,.20)'], [.90, 'rgba(0,0,0,.30)'], [1, 'rgba(0,0,0,.35)']].forEach(a => q.addColorStop(...a)); g.fillStyle = q; g.fillRect(0, 0, W, H); let s = 7; for (let i = 0; i < 2600; i++) { s = (s * 48271) % 2147483647; const x = s % W; s = (s * 48271) % 2147483647; const y = H * .12 + (s % (H * .76)); g.fillStyle = i & 1 ? 'rgba(255,250,240,.045)' : 'rgba(0,0,0,.10)'; g.fillRect(x, y, 3 + (s % 9), 1 + (s % 2)); } }
-    g.strokeStyle = surco; g.lineCap = 'round';
-    for (const m of [0, 1]) for (const [x0, y0, x1, y1, x2, y2, w] of [[40, .47, 210, .40, 330, .235, 13], [300, .455, 400, .39, 560, .30, 12], [420, .245, 470, .215, 500, .175, 9], [170, .235, 215, .205, 240, .17, 8]]) for (const d of [-W, 0, W]) { const f = (y) => (m ? 1 - y : y) * H, k = m ? W / 2 : 0, X = (x) => ((x + k) % (2 * W)) + d; g.lineWidth = w; g.beginPath(); g.moveTo(X(x0), f(y0)); g.quadraticCurveTo(X(x0) + x1 - x0, f(y1), X(x0) + x2 - x0, f(y2)); g.stroke(); }
-  };
-  const o = { repetir: true, aniso }, a = lienzoTextura(W, H, g => pinta(g, '#3b3a39', '#070707', false), o), r = lienzoTextura(W, H, g => pinta(g, '#dddddd', '#ffffff', true), { ...o, srgb: false }); for (const t of [a, r]) { t.wrapT = THREE.ClampToEdgeWrapping; t.repeat.set(9, 1); } return [a, r];
-}
 
 /** Pantalla TFT de la moto, dibujada en un lienzo: cuentavueltas, marcha, velocidad, tiempo y los cinco ajustes de la electrónica. */
 export class Cuadro {
@@ -54,16 +43,17 @@ export class Moto3D {
     let mats; const com = { roughness: 1, metalness: 1, side: THREE.DoubleSide };
     this.uDentro = { value: 0 }; if (fantasma) { this.mat = this.matPiel = this.matFreno = fantasma; mats = { goma: fantasma, luz: fantasma }; } else {
       this.pal = creaPaleta(); this.pinta(colores); const pint = { paleta: this.pal, acabados: fino }, barniz = { ...com, clearcoat: fino ? 1 : 0, clearcoatRoughness: .03 };
-      this.mat = parcheVertices(new THREE.MeshPhysicalMaterial(barniz), null, pint); const [mg, rg] = texturaGoma(aniso), luz = parcheVertices(new THREE.MeshStandardMaterial({ ...com, emissive: 0xffffff, emissiveIntensity: 2.2 }), luzEm, { acabados: false }); this.matFreno = parcheVertices(new THREE.MeshStandardMaterial({ ...com, emissive: 0xffffff, emissiveIntensity: .7 }), luzEm, { acabados: false }); this.cuadro = new Cuadro(ficha);
+      this.mat = parcheVertices(new THREE.MeshPhysicalMaterial(barniz), null, pint); this.gomas = new Gomas(['gomaDel', 'gomaTras'].map(k => A.nodos[k]), aniso); const luz = parcheVertices(new THREE.MeshStandardMaterial({ ...com, emissive: 0xffffff, emissiveIntensity: 2.2 }), luzEm, { acabados: false }); this.matFreno = parcheVertices(new THREE.MeshStandardMaterial({ ...com, emissive: 0xffffff, emissiveIntensity: .7 }), luzEm, { acabados: false }); this.cuadro = new Cuadro(ficha);
       // el mono tiene su propio material: visto desde dentro del casco o del manillar se quita el tronco (no su sombra)
       this.matPiel = parcheVertices(new THREE.MeshPhysicalMaterial(barniz), (s) => {
         s.uniforms.uDentro = this.uDentro; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vTronco, vBrazo;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvTronco = dot( skinWeight, vec4( lessThan( skinIndex, vec4( 3.5 ) ) ) ); vBrazo = dot( skinWeight, vec4( lessThan( abs( skinIndex - 4. ), vec4( .5 ) ) ) + vec4( lessThan( abs( skinIndex - 10. ), vec4( .5 ) ) ) );');
         s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uDentro; varying float vTronco, vBrazo;').replace('#include <clipping_planes_fragment>', 'if ( uDentro > .5 && vTronco + ( uDentro > 1.5 ? vBrazo : 0. ) > .30 ) discard;\n#include <clipping_planes_fragment>');
       }, pint); this.matPiel.customProgramCacheKey = () => 'piel';
-      mats = { goma: new THREE.MeshStandardMaterial({ map: mg, roughnessMap: rg, roughness: .92, metalness: 0 }), luz, cristal: new THREE.MeshPhysicalMaterial({ color: 0x14181b, roughness: .03, metalness: 0, transparent: true, opacity: .26, side: THREE.DoubleSide, depthWrite: false, envMapIntensity: 1.15 }), pantalla: new THREE.MeshStandardMaterial({ color: 0x050607, roughness: .22, emissive: 0xffffff, emissiveMap: this.cuadro.t, emissiveIntensity: 1.25 }) };
+      mats = { luz, cristal: new THREE.MeshPhysicalMaterial({ color: 0x14181b, roughness: .03, metalness: 0, transparent: true, opacity: .26, side: THREE.DoubleSide, depthWrite: false, envMapIntensity: 1.15 }), pantalla: new THREE.MeshStandardMaterial({ color: 0x050607, roughness: .22, emissive: 0xffffff, emissiveMap: this.cuadro.t, emissiveIntensity: 1.25 }) };
     }
     this.piezas = {}; const pon = (nombre, n, padre, mat, cero) => { const m = new THREE.Mesh(n.geo, mat); aT(n.pivote, m.position); if (cero) m.position.sub(cero); if (n.escala) m.scale.setScalar(n.escala); m.castShadow = sombra && !['cristal', 'pantalla', 'luz'].includes(n.grupo) && !/puno|maneta|cuadro|cadena/.test(nombre); m.receiveShadow = n.grupo !== 'cristal'; if (m.castShadow) m.layers.enable(2); m.frustumCulled = false; padre.add(m); this.piezas[nombre] = m; return m; };
-    for (const k in A.nodos) { const n = A.nodos[k]; if (fantasma && /cristales|pantalla|cuadro|motor|chasis|maneta|cadena/.test(k)) continue; const padre = n.padre ? this[n.padre] : this.chasis; pon(k, n, padre, k === 'pilotoLed' ? this.matFreno : mats[n.grupo] ?? this.mat, n.padre ? O[n.padre] : null); } if (this.piezas.cristales) this.piezas.cristales.renderOrder = 5; this.detalle(fino);
+    for (const k in A.nodos) { const n = A.nodos[k]; if (fantasma && /cristales|pantalla|cuadro|motor|chasis|maneta|cadena/.test(k)) continue; const padre = n.padre ? this[n.padre] : this.chasis; pon(k, n, padre, k === 'pilotoLed' ? this.matFreno : this.gomas && n.grupo === 'goma' ? this.gomas.mats[k === 'gomaDel' ? 0 : 1] : mats[n.grupo] ?? this.mat, n.padre ? O[n.padre] : null); }
+    if (this.gomas) ['gomaDel', 'gomaTras'].forEach((k, i) => { const g = this.piezas[k]; g.onBeforeRender = () => this.gomas.apoya(i, g); }); if (this.piezas.cristales) this.piezas.cristales.renderOrder = 5; this.detalle(fino);
 
     // --- piloto: esqueleto plano (cada hueso se coloca directamente en coordenadas de la moto)
     this.piloto = G(); this.chasis.add(this.piloto); const P = this.pm;
@@ -83,9 +73,11 @@ export class Moto3D {
 
   /** Fuera de la escena y de la memoria gráfica. Las geometrías se pueden volver a usar: son del modelo, no de aquí. */
   retira() {
-    this.recoge(); this.raiz.removeFromParent(); const T = new Set(); this.raiz.traverse(o => { if (!o.isMesh) return; o.geometry.dispose(); if (this.pal) T.add(o.material); }); for (const m of T) { for (const k of ['map', 'roughnessMap', 'emissiveMap']) m[k]?.dispose(); m.dispose(); } this.esq.dispose();
+    this.recoge(); this.raiz.removeFromParent(); const T = new Set(); this.raiz.traverse(o => { if (!o.isMesh) return; o.geometry.dispose(); if (this.pal) T.add(o.material); }); for (const m of T) { m.emissiveMap?.dispose(); m.dispose(); } this.gomas?.retira(); this.esq.dispose();
   }
 
+  /** Neumáticos del compuesto que lleve la ficha (con su reglaje). */
+  calza(f) { this.gomas?.calza(f.reglaje.goma); }
   /** Colores de la carrocería, las llantas y el mono. */
   pinta(id) { if (this.pal) ponPaleta(this.pal, decoracion(id).c); }
   /** Con pocos medios se quita la capa de barniz, el relieve de los materiales y la sombra de lo que va dentro del carenado. */
@@ -93,9 +85,9 @@ export class Moto3D {
 
   /** Coloca todo según el estado físico. mira = giro de la cabeza hacia la curva (rad, + izquierda). */
   actualiza(m, dt, { mira = 0, extra = 0 } = {}) {
-    const q = m.q, f = this.f; this.raiz.position.set(m.p[0] + m.u[0] * extra, m.p[2] + m.u[2] * extra, -(m.p[1] + m.u[1] * extra)); this.raiz.quaternion.set(q[1], q[3], -q[2], q[0]);
+    const q = m.q; this.raiz.position.set(m.p[0] + m.u[0] * extra, m.p[2] + m.u[2] * extra, -(m.p[1] + m.u[1] * extra)); this.raiz.quaternion.set(q[1], q[3], -q[2], q[0]);
     if (extra > 0) { const w = V(m.u[3], m.u[5], -m.u[4]), a = w.length(); if (a > 1e-6) this.raiz.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(w.divideScalar(a), a * extra)); }
-    this.delta = m.delta; this.giro.quaternion.setFromAxisAngle(this.ejeDir, m.delta); this.desliza.position.copy(this.ejeDir).multiplyScalar(m.zf - f.susp.del.estatico); this.brazo.quaternion.setFromAxisAngle(V(0, 0, -1), m.th);
+    this.delta = m.delta; this.giro.quaternion.setFromAxisAngle(this.ejeDir, m.delta); this.desliza.position.copy(this.ejeDir).multiplyScalar(m.zc); if (this.gomas && m.del.neu) this.gomas.lee(m); this.brazo.quaternion.setFromAxisAngle(V(0, 0, -1), m.th);
     const rot = (n, a) => this.piezas[n].quaternion.setFromAxisAngle(V(0, 0, -1), a), gd = m.del.giro + extra * m.u[9], gt = m.tras.giro + extra * m.u[10]; rot('ruedaDel', gd); rot('gomaDel', gd); rot('ruedaTras', gt); rot('gomaTras', gt);
     const eje = (n, l, a) => { const t = this.meta.punos[l][1], u = aT(t[1]).normalize(); this.piezas[n]?.quaternion.setFromAxisAngle(u, a); }, eje2 = (n, l, a) => this.piezas[n]?.quaternion.setFromAxisAngle(aT(this.meta.punos[l][1][2]).normalize(), a);
     eje('punoDer', 1, m.gasEf * .9); eje2('manetaDer', 1, -.10 * Math.min(1, m.frenoDelEf * 1.3)); eje2('manetaIzq', 0, .13 * (1 - (m.embrague ?? 1)));

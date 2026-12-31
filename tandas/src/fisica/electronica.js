@@ -30,7 +30,7 @@ export const CAB = { alza: [9, 0.22, 0.075, 0.0], carga: [0, 0, 0, 330], guia: [
 
 /** Freno motor: parte de la retención que llega a la rueda, cuánto la suaviza la electrónica con la moto tumbada y tirón (Nm en
  *  el cigüeñal) que deja pasar el embrague antirrebote al reducir. */
-export const RETIENE = [0, 0.35, 0.65, 1, 1.3, 1.6], SUAVIZA = [0, 1, 1, 1, 0.55, 0.15], REDUCE = [0, 0, 0, 2, 9, 22];
+export const RETIENE = [0, 0.35, 0.65, 1, 1.25, 1.42], SUAVIZA = [0, 1, 1, 1, 0.6, 0.45], REDUCE = [0, 0, 0, 2, 9, 16];
 
 /** Mapas de potencia: par disponible, exponente del puño (mayor = más suave al abrir) y retardo de la mariposa (s). */
 export const POTENCIA = { par: [1, 0.68, 0.90, 1], puno: [0, 0.42, 0.18, 0], retardo: [0.018, 0.075, 0.035, 0.018] };

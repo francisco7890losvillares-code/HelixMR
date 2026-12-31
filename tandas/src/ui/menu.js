@@ -5,6 +5,7 @@ import { AJUSTES } from '../fisica/electronica.js';
 import { CAMARAS } from '../vista/camaras.js';
 import { mmss } from '../crono.js';
 import { Mandos } from './mandos.js';
+import { Taller } from './taller.js';
 import { DECORACIONES, tono } from '../vista/decoraciones.js';
 const $ = (s) => document.querySelector(s), nodo = (t, c, h) => { const e = document.createElement(t); if (c) e.className = c; if (h !== undefined) e.textContent = h; return e; };
 const FICHAS = [['conduccion', 'Conducción'], ['electronica', 'Electrónica'], ['controles', 'Controles'], ['pantalla', 'Pantalla'], ['sonido', 'Sonido']];
@@ -42,23 +43,25 @@ export class Menu {
     { const z = en('pantalla'); z.eleg('Cámara', '', 'camara', CAMARAS.slice(0, 3).map(q => [q.id, q.corto ?? q.nombre])); z.eleg('Marcador', '', 'marcador', [['completo', 'Completo'], ['esencial', 'Esencial'], ['nada', 'Ninguno']]); z.eleg('Tamaño del marcador', '', 'escalaHud', [[.85, 'Pequeño'], [1, 'Normal'], [1.2, 'Grande']]); z.eleg('Neumáticos y suspensión', 'Temperatura por franjas, agarre usado y recorrido.', 'telemetria', SN); z.eleg('Fantasma', 'Tu mejor vuelta corre contigo.', 'fantasma', SN); z.eleg('Gráficos', 'En automático, la resolución se ajusta sola.', 'calidad', [['auto', 'Auto'], ['baja', 'Baja'], ['media', 'Media'], ['alta', 'Alta']]); }
     { const z = en('sonido'); z.barra('Volumen', '', 'volumen', 0, 1, .05, (v) => `${Math.round(v * 100)} %`); const b = nodo('button'); b.type = 'button'; let seguro = false; const t = () => { const q = J.crono.mejor; b.disabled = !q; b.textContent = !q ? 'Aún no hay tiempo' : seguro ? '¿Seguro? Pulsa otra vez' : `Borrar ${mmss(q.t)}`; }; b.addEventListener('click', () => { if (seguro) J.crono.borra(); seguro = !seguro && !!J.crono.mejor; t(); }); b.addEventListener('blur', () => { seguro = false; t(); }); this.refresca.push(t); z.fila('Mejor vuelta', 'Cada moto tiene la suya. Se guarda en este navegador, con su fantasma.', b); }
     { const z = en('controles', 'b'); z.eleg('Respuesta del stick', 'Suave da más precisión con poca inclinación.', 'curva', [[1, 'Directa'], [1.3, 'Normal'], [1.9, 'Suave']]); z.barra('Zona muerta', '', 'zona', 0, .3, .01, (v) => `${Math.round(v * 100)} % del recorrido. Súbela si la moto se va sola.`); z.eleg('Vibración', '', 'vibra', SN); en('controles', 't').eleg('Pedales', 'El otro lado de la pantalla inclina.', 'pedales', [['der', 'A la derecha'], ['izq', 'A la izquierda']]); }
-    this.mandos = new Mandos(J, $('#a-controles')); this.disp = radios($('#c-disp'), [['k', 'Teclado'], ['b', 'Mando'], ['t', 'Pantalla táctil']], () => this.mandos.d, (d) => this.mandos.elige(d)); this.pestana('conduccion');
+    this.taller = new Taller(J); this.mandos = new Mandos(J, $('#a-controles')); this.disp = radios($('#c-disp'), [['k', 'Teclado'], ['b', 'Mando'], ['t', 'Pantalla táctil']], () => this.mandos.d, (d) => this.mandos.elige(d)); this.pestana('conduccion');
 
     // --- botones
     $('#salir-pista').addEventListener('click', () => J.sale()); $('#ver-demo').addEventListener('click', () => J.demo());
     for (const b of document.querySelectorAll('[data-abre]')) b.addEventListener('click', () => this.abre(b.dataset.abre, b.dataset.ficha)); for (const b of document.querySelectorAll('.cierra')) b.addEventListener('click', () => b.closest('dialog').close());
-    $('#seguir').addEventListener('click', () => J.sigue()); $('#p-recolocar').addEventListener('click', () => { J.sigue(); J.recoloca(); }); $('#p-reiniciar').addEventListener('click', () => { J.sigue(); J.sale(); }); $('#p-menu').addEventListener('click', () => { $('#pausa').close(); J.alMenu(); });
+    $('#seguir').addEventListener('click', () => J.sigue()); $('#p-recolocar').addEventListener('click', () => { J.sigue(); J.recoloca(); }); $('#p-box').addEventListener('click', () => J.alBox()); $('#p-lanzada').addEventListener('click', () => { J.sigue(); J.lanzada(); }); $('#p-menu').addEventListener('click', () => { $('#pausa').close(); J.alMenu(); });
     const pc = $('#p-completa'); if (!document.fullscreenEnabled) pc.hidden = true; pc.addEventListener('click', async () => { try { if (document.fullscreenElement) await document.exitFullscreen(); else { await document.documentElement.requestFullscreen(); await screen.orientation?.lock?.('landscape').catch(() => { }); } } catch { pc.hidden = true; } });
     $('#pausa').addEventListener('cancel', (e) => { e.preventDefault(); J.sigue(); }); $('#ajustes').addEventListener('close', () => J.entrada.cancela()); this.pinta();
   }
   pinta() { this.refresca.forEach(f => f()); }
   pestana(k) { if (!FICHAS.some(f => f[0] === k)) return; this.ficha_ = k; for (const [q] of FICHAS) { const b = $('#f-' + q), si = q === k; b.setAttribute('aria-selected', si); b.tabIndex = si ? 0 : -1; $('#a-' + q).hidden = !si; } $('#a-cuerpo').scrollTop = 0; if (k === 'controles') { const e = this.J.entrada; this.mandos.elige(e.modo === 'mando' ? 'b' : e.modo === 'tactil' || matchMedia('(pointer: coarse)').matches ? 't' : 'k'); this.disp(); } this.pinta(); }
   /** Pestaña siguiente o anterior (LB y RB en el mando). */
-  ficha(d) { if (Menu.encima()?.id !== 'ajustes') return; const i = FICHAS.findIndex(f => f[0] === this.ficha_), k = FICHAS[(i + d + FICHAS.length) % FICHAS.length][0]; this.pestana(k); $('#f-' + k).focus(); }
-  abre(id, ficha) { this.pinta(); const d = $('#' + id); if (!d.open) d.showModal(); if (ficha) { this.pestana(ficha); $('#f-' + ficha).focus({ preventScroll: true }); } d.scrollTop = 0; }
+  ficha(d) { const e = Menu.encima()?.id; if (e === 'reglaje') this.taller.ficha(d); if (e !== 'ajustes') return; const i = FICHAS.findIndex(f => f[0] === this.ficha_), k = FICHAS[(i + d + FICHAS.length) % FICHAS.length][0]; this.pestana(k); $('#f-' + k).focus(); }
+  abre(id, ficha) { if (id === 'reglaje') { this.taller.abre(ficha); return; } if (id === 'pausa') this.box(); this.pinta(); const d = $('#' + id); if (!d.open) d.showModal(); if (ficha) { this.pestana(ficha); $('#f-' + ficha).focus({ preventScroll: true }); } d.scrollTop = 0; }
   vivo() { if (this.ficha_ === 'controles' && $('#ajustes').open) this.mandos.vivo(); }
   /** Diálogo que está encima de todo, o null. */
   static encima() { return [...document.querySelectorAll('dialog[open]')].pop() ?? null; }
+  /** En la pausa: si aún se está en el box no hay pista a la que volver, y si hay cambios en la puesta a punto, se dice. */
+  box() { const J = this.J; $('#p-recolocar').hidden = !!J.salida; $('#p-box small').hidden = !J.pendiente; }
   /** Expositor de la moto en lugar del menú. */
   vitrina(si) { $('#menu').hidden = si; $('#vitrina').hidden = !si; if (si) { $('#v-piloto').textContent = 'Con piloto'; const e = this.J.entrada, dedo = (() => { try { return matchMedia('(pointer: coarse)').matches; } catch { return false; } })(); $('#v-ayuda').textContent = e.modo === 'mando' ? 'Gírala con el stick derecho y acércate con los gatillos.' : dedo ? 'Arrastra para girarla y pellizca para acercarte.' : 'Arrastra para girarla y usa la rueda para acercarte.'; $('#v-colores [aria-checked=true]')?.focus({ preventScroll: true }); } else $('#ver-moto').focus({ preventScroll: true }); }
   muestra(si) { $('#menu').hidden = !si; if (si) $('#salir-pista').focus({ preventScroll: true }); }

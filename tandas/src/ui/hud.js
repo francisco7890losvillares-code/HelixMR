@@ -1,6 +1,7 @@
 /** Marcador: cuentavueltas, inclinación, electrónica, neumáticos, plano, tiempos y avisos. */
 import { mmss, signo } from '../crono.js';
 import { AJUSTES, AJUSTE } from '../fisica/electronica.js';
+import { corte } from './corte.js';
 const $ = (s) => document.querySelector(s), clamp = (x, a, b) => (x < a ? a : x > b ? b : x), G = 180 / Math.PI, TAU = 2 * Math.PI;
 const C = { lima: '#8fdc34', papel: '#f4f3ec', gris: '#b9c0b5', ambar: '#ffc233', rojo: '#ff4a35', tinta: '#0c0f0c', via: 'rgba(244,243,236,.17)', vidrio: 'rgba(11,14,12,.64)' };
 const FT = '"Saira Condensed", "Arial Narrow", sans-serif', FC = '"Tandas Cifras", "Saira Condensed", "Arial Narrow", sans-serif', TOPE = 17000, A0 = 140 / G, AB = 260 / G;
@@ -22,7 +23,7 @@ const hoja = (g, x, y, w, h, c) => { g.beginPath(); g.moveTo(x + c, y); g.lineTo
 
 export class Hud {
   constructor(circuito) {
-    this.c = circuito; this.n = 0; this.max = [0, 0]; this.txt = {}; this.pico = [0, 0]; this.dial = new Lamina('#cuadrante', 264, 264); this.inc = new Lamina('#inclinometro', 172, 132); this.gom = new Lamina('#telemetria', 300, 138); this.pla = new Lamina('#mapa', 196, 146);
+    this.c = circuito; this.n = 0; this.boxes = 0; this.perfil = [{}, {}]; this.max = [0, 0]; this.txt = {}; this.pico = [0, 0]; this.dial = new Lamina('#cuadrante', 264, 264); this.inc = new Lamina('#inclinometro', 172, 132); this.gom = new Lamina('#telemetria', 300, 138); this.pla = new Lamina('#mapa', 196, 146);
     const { x, y, n } = circuito, x0 = Math.min(...x), x1 = Math.max(...x), y0 = Math.min(...y), y1 = Math.max(...y), e = Math.min(168 / (x1 - x0), 118 / (y1 - y0)), ox = (196 - (x1 - x0) * e) / 2, oy = (146 - (y1 - y0) * e) / 2; this.X = (p) => ox + (p - x0) * e; this.Y = (p) => 146 - oy - (p - y0) * e; this.via = new Path2D(); for (let i = 0; i < n; i += 4) this.via[i ? 'lineTo' : 'moveTo'](this.X(x[i]), this.Y(y[i])); this.via.closePath();
     this.t = { actual: $('#t-actual'), mejor: $('#t-mejor'), ultima: $('#t-ultima'), vuelta: $('#t-vuelta'), dif: $('#t-dif'), curva: $('#c-num'), dist: $('#c-dist') }; this.sect = [...document.querySelectorAll('#t-sectores i')]; this.aviso_ = $('#aviso');
     // electrónica: una línea por ajuste, con tantas marcas como niveles
@@ -63,7 +64,7 @@ export class Hud {
   }
 
   tiempos(cr, s) {
-    this.pon('actual', cr.corriendo ? mmss(cr.t) : cr.vuelta ? mmss(0) : 'Salida'); this.pon('vuelta', cr.corriendo ? `Vuelta ${cr.vuelta}${cr.valida ? '' : ', anulada'}` : 'Vuelta de salida'); this.pon('mejor', cr.mejor ? mmss(cr.mejor.t) : 'sin tiempo'); this.pon('ultima', cr.ultima ? mmss(cr.ultima.t) : 'sin tiempo');
+    this.pon('actual', cr.corriendo ? mmss(cr.t) : cr.vuelta ? mmss(0) : this.boxes === 1 ? 'Boxes' : 'Salida'); this.pon('vuelta', this.boxes === 1 ? 'Límite 60 km/h' : cr.corriendo ? `Vuelta ${cr.vuelta}${cr.valida ? '' : ', anulada'}` : 'Vuelta de salida'); this.pon('mejor', cr.mejor ? mmss(cr.mejor.t) : 'sin tiempo'); this.pon('ultima', cr.ultima ? mmss(cr.ultima.t) : 'sin tiempo');
     const d = cr.dif, D = $('#delta'); if (D.hidden !== (d === null)) D.hidden = d === null; if (d !== null) { this.pon('dif', signo(d)); this.clase(this.t.dif, 'num ' + (d <= 0 ? 'mejor' : 'peor')); const v = clamp(d / 1.5, -1, 1); if (Math.abs(v - (this.vD ?? 9)) > .004) { this.vD = v; const b = $('#d-barra i'); b.style.transform = `scaleX(${v.toFixed(3)})`; b.style.background = v <= 0 ? C.lima : C.rojo; } }
     const c = this.c; let q = null, md = 1e9; for (const t of c.curvas) { const e = (t.vertice - s + c.L) % c.L; if (e < md) { md = e; q = t; } }
     if (q) { if (this.cv !== q) { this.cv = q; this.pon('curva', `Curva ${q.num}`); $('#c-flecha path').setAttribute('d', flecha(q.lado, Math.min(165, q.giro))); } this.pon('dist', `${Math.round(md / 10) * 10} m`); }
@@ -84,7 +85,7 @@ export class Hud {
     const a = A(m.rpm); if (pasa && late) col = C.rojo; g.strokeStyle = col; g.lineWidth = 15; g.setLineDash([13.68, 1.8]); g.beginPath(); g.arc(c, c, 116, A0, a); g.stroke(); g.setLineDash([]); g.strokeStyle = '#ffffff'; g.lineWidth = 3; g.beginPath(); g.moveTo(c + Math.cos(a) * 103, c + Math.sin(a) * 103); g.lineTo(c + Math.cos(a) * 126, c + Math.sin(a) * 126); g.stroke();
     // freno y gas cierran el círculo por abajo
     g.lineWidth = 9; for (const [v, col2, s] of [[m.frenoDelEf, C.rojo, 1], [m.gasEf, C.lima, -1]]) if (v > .015) { g.strokeStyle = col2; const p = (90 + s * 3) / G, q = p + s * 42 * clamp(v, 0, 1) / G; g.beginPath(); g.arc(c, c, 119, Math.min(p, q), Math.max(p, q)); g.stroke(); }
-    g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.fillStyle = '#ffffff'; g.font = `800 84px ${FC}`; g.fillText(Math.round(Math.abs(m.vel) * 3.6), c, 141); g.fillStyle = C.gris; g.font = `500 ${this.px(16)}px ${FT}`; g.fillText('km/h', c, 160);
+    g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.fillStyle = '#ffffff'; g.font = `800 84px ${FC}`; g.fillText(Math.round(Math.abs(m.vel) * 3.6), c, 141); g.fillStyle = this.boxes === 1 ? C.ambar : C.gris; g.font = `${this.boxes === 1 ? 700 : 500} ${this.px(16)}px ${FT}`; g.fillText(this.boxes === 1 ? 'límite 60' : 'km/h', c, 160);
     // marcha
     const y = 171; g.fillStyle = pasa ? (late ? C.rojo : C.ambar) : 'rgba(244,243,236,.12)'; g.beginPath(); g.moveTo(c - 33, y); g.lineTo(c + 33, y); g.lineTo(c + 25, y + 56); g.lineTo(c - 25, y + 56); g.closePath(); g.fill(); g.fillStyle = pasa ? C.tinta : par ? C.lima : C.papel; g.font = `800 58px ${par ? FT : FC}`; g.fillText(par ? 'N' : m.marcha, c, y + 48.5);
     // testigos de lo que está cortando
@@ -97,7 +98,8 @@ export class Hud {
     for (let a = -60; a <= 60; a += 15) { const s = Math.sin(a / G), k = -Math.cos(a / G), l = a % 30 ? 5 : 9; g.strokeStyle = 'rgba(244,243,236,.55)'; g.lineWidth = a ? 1.2 : 2; g.beginPath(); g.moveTo(cx + s * 78, cy + k * 78); g.lineTo(cx + s * (78 - l), cy + k * (78 - l)); g.stroke(); } g.strokeStyle = 'rgba(244,243,236,.35)'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(22, cy + 1); g.lineTo(150, cy + 1); g.stroke();
   }
   inclina(m) {
-    const g = this.inc.limpia((f) => this._fondoInc(f)), cx = 86, cy = 101, l = m.lean * G, M = this.max, ab = Math.abs(l); if (!m.caida) { if (l > M[1]) M[1] = l; if (l < -M[0]) M[0] = -l; } const col = ab > 50 ? C.ambar : C.lima, v = clamp(l, -62, 62);
+    const g = this.inc.limpia((f) => this._fondoInc(f)), cx = 86, cy = 101, l = m.lean * G, M = this.max, ab = Math.abs(l), T = Math.min(61, m.topeLean * G); if (!m.caida) { if (l > M[1]) M[1] = l; if (l < -M[0]) M[0] = -l; } const col = m.caida || (m.red < .72 && ab > 20) ? C.rojo : ab > T - 6 ? C.ambar : C.lima, v = clamp(l, -62, 62);
+    g.strokeStyle = 'rgba(255,74,53,.34)'; g.lineWidth = 7; for (const s of [-1, 1]) { g.beginPath(); g.arc(cx, cy, 84, -Math.PI / 2 + Math.min(s * T, s * 62) / G, -Math.PI / 2 + Math.max(s * T, s * 62) / G); g.stroke(); }   // hasta aquí deja tumbar la moto
     if (ab > .6) { g.strokeStyle = col; g.lineWidth = 7; g.beginPath(); g.arc(cx, cy, 84, -Math.PI / 2 + Math.min(0, v) / G, -Math.PI / 2 + Math.max(0, v) / G); g.stroke(); }
     g.fillStyle = C.papel; for (const a of [-M[0], M[1]]) if (Math.abs(a) > 4) { const q = clamp(a, -62, 62) / G; g.save(); g.translate(cx + Math.sin(q) * 84, cy - Math.cos(q) * 84); g.rotate(q); g.fillRect(-1.3, -5.5, 2.6, 11); g.restore(); }
     // la moto y quien la lleva, vistos desde atrás
@@ -113,15 +115,17 @@ export class Hud {
     g.fillStyle = C.vidrio; g.beginPath(); g.moveTo(0, 0); g.lineTo(278, 0); g.lineTo(300, 138); g.lineTo(0, 138); g.closePath(); g.fill();
     for (const [x, t] of [[14, 'Delantero'], [154, 'Trasero']]) { g.fillStyle = C.papel; g.font = `700 ${this.px(16)}px ${FT}`; g.textBaseline = 'alphabetic'; g.fillText(t, x, 20); g.fillStyle = C.via; g.fillRect(x + 103, 29, 11, 62); g.fillRect(x, 101, 114, 7); }
   }
-  /** Banda de rodadura vista de frente, en tres franjas con su temperatura; recorrido de suspensión y agarre usado. */
+  /** Corte del neumático con la forma que le da la presión, en tres franjas con su temperatura; lo que pisa, la presión, el recorrido de suspensión y el agarre usado. */
   gomas(m) {
     const g = this.gom.limpia((f) => this._fondoGomas(f)), N = this.f.neumaticos, S = this.f.susp;
-    [[m.del, N.del, m.zf, S.del.recorrido, 14], [m.tras, N.tras, m.zr, S.tras.recorrido, 154]].forEach(([r, p, z, rec, x], i) => {
-      const n = r.neu, W = 92, u = r.Fz < 30 ? 0 : n.rho, y0 = 29, y1 = 91; g.save(); g.beginPath(); g.moveTo(x, y1); g.lineTo(x, y0 + 26); g.bezierCurveTo(x + 2, y0 + 6, x + 22, y0, x + W / 2, y0); g.bezierCurveTo(x + W - 22, y0, x + W - 2, y0 + 6, x + W, y0 + 26); g.lineTo(x + W, y1); g.closePath(); g.clip();
-      const B = [0, .30 * W, .70 * W, W]; for (let k = 0; k < 3; k++) { g.fillStyle = colorGoma(n.T[k], p.tOpt); g.fillRect(x + B[k] + (k ? 1 : 0), y0, B[k + 1] - B[k] - (k ? 1 : 0), y1 - y0); } const q = g.createLinearGradient(x, 0, x + W, 0); q.addColorStop(0, 'rgba(6,8,6,.42)'); q.addColorStop(.28, 'rgba(6,8,6,0)'); q.addColorStop(.72, 'rgba(6,8,6,0)'); q.addColorStop(1, 'rgba(6,8,6,.42)'); g.fillStyle = q; g.fillRect(x, y0, W, y1 - y0);
-      // la franja que toca el suelo
-      const c = clamp(m.lean / .95, -1, 1), cx = x + W / 2 + c * W * .40; if (r.Fz > 30) { g.fillStyle = 'rgba(255,255,255,.85)'; g.fillRect(cx - 11, y1 - 5, 22, 5); } g.restore();
-      g.fillStyle = '#0b0e0b'; g.textAlign = 'center'; g.font = `800 ${this.px(17, 11.5)}px ${FC}`; for (let k = 0; k < 3; k++) g.fillText(Math.round(n.T[k]), x + [.16, .5, .84][k] * W, 76);
+    [[m.del, N.del, m.zf, S.del.recorrido, 14, 43], [m.tras, N.tras, m.zr, S.tras.recorrido, 154, 48]].forEach(([r, p, z, rec, x, W], i) => {
+      const n = r.neu, u = r.Fz < 30 ? 0 : n.rho, q = this.perfil[i], fo = Math.round(clamp(n.forma, -1, 1) * 25) / 25, cx = x + 48; if (q.fo !== fo || q.W !== W) { const k = corte(W, fo); Object.assign(q, { fo, W, goma: new Path2D(k.goma) }); }
+      g.save(); g.translate(cx - 100, 93 - 104); g.save(); g.clip(q.goma); const B = [100 - W * 1.1, 100 - .36 * W, 100 + .36 * W, 100 + W * 1.1]; for (let k = 0; k < 3; k++) { g.fillStyle = colorGoma(n.T[k], p.tOpt); g.fillRect(B[k] + (k ? 1 : 0), 28, B[k + 1] - B[k] - (k ? 1 : 0), 78); }
+      const s = g.createLinearGradient(0, 28, 0, 104); s.addColorStop(0, 'rgba(6,8,6,.62)'); s.addColorStop(.30, 'rgba(6,8,6,.10)'); s.addColorStop(1, 'rgba(6,8,6,0)'); g.fillStyle = s; g.fillRect(100 - W * 1.1, 28, W * 2.2, 78); g.restore();
+      // lo que pisa, donde toca por la inclinación y tan ancho como deja la presión
+      if (r.Fz > 30) { const c = 100 + clamp(m.lean / .95, -1, 1) * W * .80, a = 11 * n.ef.huella; g.save(); g.beginPath(); g.rect(c - a, 40, 2 * a, 68); g.clip(); g.clip(q.goma); g.strokeStyle = '#ffffff'; g.lineWidth = 9; g.stroke(q.goma); g.restore(); } g.restore();
+      g.fillStyle = '#0b0e0b'; g.textAlign = 'center'; g.font = `800 ${this.px(17, 11.5)}px ${FC}`; for (let k = 0; k < 3; k++) g.fillText(Math.round(n.T[k]), cx + [-.66, 0, .66][k] * W, 63);
+      g.font = `700 ${this.px(15, 11.5)}px ${FC}`; g.fillText(n.bar.toFixed(2).replace('.', ','), cx, 81);
       const k = clamp(z / rec, 0, 1); this.pico[i] = Math.max(k, this.pico[i] - .008); g.fillStyle = k > .94 ? C.rojo : C.papel; g.fillRect(x + 103, 29, 11, 62 * k); g.fillStyle = C.lima; g.fillRect(x + 101, 28 + 62 * this.pico[i], 15, 2.4);
       const f = clamp(u, 0, 1.25) / 1.25; g.fillStyle = u > 1.05 ? C.rojo : u > .82 ? C.ambar : C.lima; g.fillRect(x, 101, 114 * f, 7); g.fillStyle = C.papel; g.fillRect(x + 114 * .8, 99, 1.6, 11);
       g.textAlign = 'left'; g.fillStyle = C.gris; g.font = `500 ${this.px(15)}px ${FT}`; g.fillText(r.Fz < 30 ? 'En el aire' : u > 1.05 ? 'Deslizando' : `Agarre ${Math.round(u * 100)} %`, x, 127); if (this.k > .8) { g.textAlign = 'right'; g.fillText(`${Math.max(0, Math.round(r.Fz / 9.81))} kg`, x + 115, 20); }
