@@ -117,6 +117,7 @@ input[type=range]{width:100%;height:44px;accent-color:var(--lima)}
 #fundido{position:fixed;inset:0;background:#0a0c0a;opacity:0;pointer-events:none;transition:opacity .18s;display:grid;place-items:center;color:var(--gris);font-size:20px}#fundido.on{opacity:1}
 #carga{position:fixed;inset:0;background:var(--tinta);display:grid;align-items:end;padding:max(28px,7vw);z-index:9;transition:opacity .5s}#carga.fin{opacity:0;pointer-events:none}#carga h1{font-size:clamp(72px,17vw,200px)}#carga p{color:var(--gris);font-size:20px;margin-top:14px}#barra{height:8px;background:rgba(244,243,236,.14);margin-top:26px;width:min(720px,100%)}#barra i{display:block;height:100%;width:2%;background:var(--lima);transition:width .2s}
 
+@media (max-height:780px){#f-circ span{display:none}}
 @media (max-height:560px){.dentro{justify-content:flex-start;gap:10px}h1{font-size:46px}#menu{width:min(560px,60vw)}.acciones button{min-height:48px}#t-nivel{min-height:0}}
 @media (max-height:460px){#pista{bottom:auto;top:max(12px,env(safe-area-inset-top));max-width:46vw;font-size:16px;padding:6px 12px}#pista.on~#delta{opacity:0}#ficha,#f-circ{display:none}.circuito{grid-template-columns:1fr 78px}#trazado{width:78px}}
 @media (max-height:340px){.tac :is(#aviso,#apuro){top:calc(max(12px,env(safe-area-inset-top)) + 50px)}}
