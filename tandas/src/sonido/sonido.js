@@ -18,9 +18,9 @@ const azar = (s) => () => (s = (s * 48271) % 2147483647) / 2147483647;
 
 /** Un bucle de motor: devuelve { datos, rpm }. */
 export function bucleMotor(sr, rpm, gas, semilla, voz = VOZ) {
-  const rnd = azar(semilla), cic = Math.max(8, Math.round(.95 * rpm / 120)), L = Math.round(cic * 120 / rpm * sr), per = L / cic, x = new Float32Array(L), amp = [.00, -.16, .11, -.07], des = [0, .006, -.004, .002];
-  const sube = Math.max(1.2, .013 * per), baja = .062 * per + .00022 * sr, N = Math.min(L, Math.ceil(baja * 7)), env = new Float32Array(L);
-  for (let c = 0; c < cic; c++) for (let k = 0; k < 4; k++) { const t0 = Math.floor((c + k / 4 + des[k] + (rnd() - .5) * (gas ? .004 : .010)) * per + L), a = (1 + amp[k]) * (1 + (rnd() - .5) * (gas ? .17 : .62)) * (gas ? 1 : .5); for (let i = 0; i < N; i++) { const v = a * (1 - Math.exp(-i / sube)) * Math.exp(-i / baja), j = (t0 + i) % L; x[j] += v; env[j] += v; } }
+  const rnd = azar(semilla), cic = Math.max(8, Math.round(.95 * rpm / 120)), L = Math.round(cic * 120 / rpm * sr), per = L / cic, x = new Float32Array(L), amp = [.00, -.16, .11, -.07], tiros = voz.tiros ?? [0, .256, .496, .752];      // cuándo enciende cada cilindro, en partes del ciclo de dos vueltas
+  const sube = Math.max(1.2, .013 * per), baja = (voz.pulso ?? .062) * per + .00022 * sr, N = Math.min(L, Math.ceil(baja * 7)), env = new Float32Array(L);
+  for (let c = 0; c < cic; c++) for (let k = 0; k < tiros.length; k++) { const t0 = Math.floor((c + tiros[k] + (rnd() - .5) * (gas ? .004 : .010)) * per + L), a = (1 + amp[k]) * (1 + (rnd() - .5) * (gas ? .17 : .62)) * (gas ? 1 : .5); for (let i = 0; i < N; i++) { const v = a * (1 - Math.exp(-i / sube)) * Math.exp(-i / baja), j = (t0 + i) % L; x[j] += v; env[j] += v; } }
   let m = 0; for (let i = 0; i < L; i++) m += x[i]; m /= L; for (let i = 0; i < L; i++) x[i] -= m;
   // reflexiones en colectores y silencioso
   const [d1, d2] = voz.ecos.map(q => Math.round(q * sr)), g = gas ? 0 : 1; let y = new Float32Array(L); for (let p = 0; p < 3; p++) for (let i = 0; i < L; i++) y[i] = x[i] - .46 * y[(i - d1 + L) % L] + .24 * y[(i - d2 + L) % L];

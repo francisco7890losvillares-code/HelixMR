@@ -811,7 +811,7 @@ export class Moto {
       const recta = clamp((de.Vsy - dd * this._brazoDir(de, sx, sy, sz)) / Math.max(4, Math.abs(de.V)) * cosl / this.ce, -0.30, 0.30);
       corr = (corr * auth + recta * (0.35 - auth)) / 0.35; auth = 0.35;
     }
-    const lento = 1 - suave(1.6, 5.0, Va);
+    const lento = 1 - (ctl.giro === undefined ? suave(1.6, 5.0, Va) : suave(3.2, 6.5, Va));      // la salida del box pide un manillar concreto, y manda hasta algo más de velocidad
     if (lento > 0) { // a paso de hombre se gira el manillar directamente
       const obj = ctl.giro ?? clamp(-ctl.lean * 0.9, -0.42, 0.42);
       corr = corr * (1 - lento) + lento * (obj - this.delta);

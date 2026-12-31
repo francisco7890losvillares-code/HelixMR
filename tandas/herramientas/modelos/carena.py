@@ -98,6 +98,11 @@ def rotulo(cad, alto, s, t, grados=0.0, color='#f4f5f5', mat=None, **k):
     g = affinity.scale(texto(cad, alto, **k), 1, -1, origin=(0, 0)); return lambda e: (coloca(affinity.scale(g, e, 1, origin=(0, 0)), s, t, grados), color, *([mat] if mat else []))
 
 
+def nivel(c, s, t):
+    """Grados para que un rótulo quede a nivel en la moto, por mucho que ahí se incline el patrón."""
+    a, b = c.punto([(s + 3, t), (s, t + 3)]) - c.punto([(s, t)])[0]; return float(np.degrees(np.arctan(-a[2] / b[2])))
+
+
 def coloca(g, x, z, grados=0.0, escala=1.0): return affinity.translate(affinity.rotate(affinity.scale(g, escala, escala, origin=(0, 0)), grados, origin=(0, 0)), x, z)
 
 

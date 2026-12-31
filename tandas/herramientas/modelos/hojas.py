@@ -175,6 +175,7 @@ def zurce(A, la, B, lb, D=26.0, normales=True):
 
 def trama(g, paso):
     """Puntos al tresbolillo dentro de un polígono, sin acercarse a su borde."""
+    if g.is_empty: return np.zeros((0, 2))
     a, b, c, d = g.bounds; h = paso * .866; y = np.arange(b + h * .5, d, h); q = np.concatenate([np.stack([np.arange(a + paso * (.25 + .5 * (i % 2)), c, paso), 0 * np.arange(a + paso * (.25 + .5 * (i % 2)), c, paso) + v], 1) for i, v in enumerate(y)] or [np.zeros((0, 2))]); return q[shapely.contains_xy(g.buffer(-.42 * paso), q[:, 0], q[:, 1])]
 
 

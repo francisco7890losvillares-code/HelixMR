@@ -126,7 +126,7 @@ def pesos(P):
 
 
 # ------------------------------------------------------------------ piezas y decoración
-NUMEROS = ('63', '29')      # dorsales que puede llevar: el de cada moto
+NUMEROS = ('63', '29', '52', '33', '68', '15', '24', '47', '86', '17', '35', '74')      # dorsales que puede llevar: el de cada moto
 
 def dorsal(M, alto, ancho, inclina, marco, mat, cos_min, prof):
     """Aparta de la malla el trozo donde va el dorsal y lo devuelve pintado con cada número: (resto, {número: trozo})."""

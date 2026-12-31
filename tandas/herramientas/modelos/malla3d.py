@@ -395,6 +395,7 @@ def texto(cad, alto, fuente='/usr/share/fonts/opentype/inter/Inter-ExtraBold.otf
 def estampa(m, pol, marco, color, mat=None, cos_min=0.15, prof=None):
     """Corta la malla con un dibujo proyectado y pinta lo que queda dentro. marco = (origen, eje_u, eje_v), o 'uv' para
     dibujar en las coordenadas propias del panel (0..1 a lo largo y a lo alto)."""
+    m = m.copia()      # la que entra no se toca: de una misma malla salen los dos lados de la moto
     if isinstance(marco, str): UV = m.U.copy(); Z = np.zeros(UV.shape[:2]); n = np.ones(len(m)); a, b, c, d = pol.bounds; prof = None
     else:
         o, u, v = [np.asarray(q, float) for q in marco]; u, v = norm(u), norm(v); w = np.cross(u, v); X = m.P - o; UV = np.stack([X @ u, X @ v], -1); Z = X @ w

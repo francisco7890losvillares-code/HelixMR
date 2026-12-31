@@ -1,6 +1,6 @@
 # Tandas
 
-Juego de motos en circuito para el navegador, con física medianamente realista: tres motos, la **Kawasaki Ninja ZX-6R (636)**, la **ZX-6R Cup de 2004** y la **Honda CBR1000RR de 2005** en versión Superbikes, y dos circuitos, el de **Almería** y el **Circuit d’Alcarràs**.
+Juego de motos en circuito para el navegador, con física medianamente realista: cuatro motos, la **Kawasaki Ninja ZX-6R (636)**, la **ZX-6R Cup de 2004** y, en versión Superbikes, la **Honda CBR1000RR de 2005** y la **Ducati 999RS de 2006**, y dos circuitos, el de **Almería** y el **Circuit d’Alcarràs**.
 
 ## Jugar
 
@@ -40,7 +40,7 @@ Si te caes, en dos segundos (o antes, con un golpe de gas) estás otra vez rodan
 
 **Cámaras.** Tercera persona, dentro del casco y manillar. «Ver una vuelta» añade la de televisión.
 
-**La moto de cerca.** En el menú, «Verla de cerca y elegir colores»: se gira, se acerca y se elige entre ocho decoraciones, con piloto o sin él. Cada moto guarda la suya.
+**La moto de cerca.** En el menú, «Verla de cerca y elegir colores»: se gira, se acerca y se elige entre nueve decoraciones, con piloto o sin él. Cada moto guarda la suya.
 
 ## Puesta a punto
 
@@ -102,19 +102,19 @@ Lo que hace cada nivel, medido con `pruebas/electronica.mjs` con el margen antes
 
 Cifras medidas con `pruebas/banco.mjs`:
 
-| | ZX-6R | ZX-6R Cup | CBR1000RR |
-|---|---|---|---|
-| 0 a 100 km/h | 3,6 s | 3,3 s | 3,2 s |
-| 0 a 200 km/h | 9,6 s | 8,4 s | 6,7 s |
-| Velocidad punta | 255 km/h | 265 km/h | 310 km/h |
-| Frenada de 99 a 0 km/h | 38,2 m | 38,3 m | 37,6 m |
-| Horquilla hundida al frenar | 117 mm | 94 mm | 105 mm |
-| Curva sostenida a 50° | 1,15 g | 1,14 g | 1,12 g |
-| Mejor vuelta del piloto automático en Almería | 1:53,0 | 1:52,3 | 1:52,8 |
+| | ZX-6R | ZX-6R Cup | CBR1000RR | 999RS |
+|---|---|---|---|---|
+| 0 a 100 km/h | 3,6 s | 3,3 s | 3,2 s | 3,1 s |
+| 0 a 200 km/h | 9,6 s | 8,4 s | 6,7 s | 6,9 s |
+| Velocidad punta | 255 km/h | 265 km/h | 310 km/h | 289 km/h |
+| Frenada desde 100 km/h | 38,2 m | 38,3 m | 37,6 m | 37,3 m |
+| Horquilla hundida al frenar | 117 mm | 94 mm | 105 mm | 105 mm |
+| Curva sostenida a 50° | 1,15 g | 1,14 g | 1,12 g | 1,12 g |
+| Mejor vuelta del piloto automático en Almería | 1:53,0 | 1:52,3 | 1:52,8 | 1:52,8 |
 
-El piloto automático usa el mismo margen de agarre con todas y apenas aprovecha los 197 CV de la Honda.
+El piloto automático usa el mismo margen de agarre con todas y apenas aprovecha los casi 200 CV de las Superbikes.
 
-De la ZX-6R, lo que Kawasaki no publica (inercias, muelles, rigidez y agarre de la goma) está **estimado** con valores habituales en una supersport de 600. Los números de la ZX-6R Cup y de la CBR1000RR son los de sus mods para GP Bikes.
+De la ZX-6R, lo que Kawasaki no publica (inercias, muelles, rigidez y agarre de la goma) está **estimado** con valores habituales en una supersport de 600. Los números de las demás son los de sus mods para GP Bikes.
 
 ## Construir
 
@@ -163,7 +163,7 @@ Las de física usan la ZX-6R en Almería; con `MOTO=zx6rcup` o `MOTO=cbr1000rr05
 | `src/controles.js`, `src/entrada.js` | qué tecla o botón hace cada cosa; lectura de teclado, mando y pantalla táctil |
 | `src/descarga.js` | botón «Descargar el juego» cuando se juega como artefacto de Claude |
 | `herramientas/circuito/` | descarga los datos abiertos de un circuito real y lo construye |
-| `herramientas/modelos/` | modelos 3D hechos por código con Blender (`bpy`): `zx6r.py` y `zx6rcup.py` montan cada moto, con su carrocería y con la mecánica y el puesto de mando que comparten; `hojas.py` curva las chapas de la Cup a partir de sus piezas planas; `piloto.py` hace el piloto, con el dorsal de cada moto. `superbikes.py` tiene lo que comparten las Superbikes, `carena.py` sus herramientas de carrocería y `cbr1000rr.py` lo propio de la Honda |
+| `herramientas/modelos/` | modelos 3D hechos por código con Blender (`bpy`): `zx6r.py` y `zx6rcup.py` montan cada moto, con su carrocería y con la mecánica y el puesto de mando que comparten; `hojas.py` curva las chapas de la Cup a partir de sus piezas planas; `piloto.py` hace el piloto, con el dorsal de cada moto. `superbikes.py` tiene lo que comparten las Superbikes, `carena.py` sus herramientas de carrocería y `cbr1000rr.py` y `ducati999.py` lo propio de cada una |
 | `herramientas/adelgaza.mjs` | quita vértices repetidos y comprime los modelos |
 | `herramientas/texturas/`, `herramientas/fuentes/` | suelos, vegetación y cifras del marcador |
 
@@ -172,7 +172,7 @@ Las de física usan la ZX-6R en Almería; con `MOTO=zx6rcup` o `MOTO=cbr1000rr05
 ## Datos y licencias
 
 - **ZX-6R Cup 2004**: basada en el mod «ZX6R CUP V0.1» de X1mk_Z3 para GP Bikes. De él salen los números de su ficha y su aspecto; el modelo, los dibujos y el sonido se han hecho de nuevo, y aquí no hay ningún archivo suyo.
-- **Honda CBR1000RR 2005**: los números de su ficha salen del mod «Superbikes v0.4» de Javiliyors para GP Bikes. Su aspecto se ha hecho midiendo fotografías de la moto real; aquí no hay ningún archivo del mod ni ninguna foto.
+- **Honda CBR1000RR 2005 y Ducati 999RS 2006**: los números de sus fichas salen del mod «Superbikes v0.4» de Javiliyors para GP Bikes. Su aspecto se ha hecho midiendo fotografías de las motos reales; aquí no hay ningún archivo del mod ni ninguna foto.
 - **Circuit d’Alcarràs**: los bordes de la pista, los pianos, la grava, los muros y los boxes están medidos en el mod «Circuito Alcarras V2» de JCS726 para GP Bikes. El trazado y el relieve salen de los datos abiertos de abajo, y aquí no hay ningún archivo del mod.
 - **Trazado, edificios y caminos**: © colaboradores de OpenStreetMap, licencia ODbL. `datos/almeria.json` y `datos/alcarras.json` son bases de datos derivadas y se distribuyen con la misma licencia.
 - **Relieve**: Copernicus DEM GLO-30, © DLR e.V. 2010-2014 y © Airbus Defence and Space GmbH 2014-2018, proporcionado en el marco de COPERNICUS por la Unión Europea y la ESA; todos los derechos reservados.

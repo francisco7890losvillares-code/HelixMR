@@ -29,6 +29,30 @@ class Cotas:
         pue.PUNO = s.PUNO; mec.ACENTO = pue.ACENTO = acento
 
 
+# ------------------------------------------------------------------ hojas de carrocería
+def cortes(T, popa=.28, U=(0, .012, .06, .16, .34, .62, 1.0), P=(.3, .65, 1.0)):
+    """Filas del casco del carenado, de arriba abajo. Cada una es la planta de la moto a una altura: un morro redondo que se abre hasta el
+    ancho del costado. T: (alto, proa, medio ancho, largo del morro[, cuánto cae del morro al costado, forma, medio ancho a popa])."""
+    F = []
+    for z, x, w, l, *r in T: cae, p, wp = (*r, *(0, 2.0, .85 * w)[len(r):]); xm = x - l; F.append([(x - l * u, w * (1 - (1 - u) ** p) ** (1 / p), z - cae * u) for u in U] + [(xm - (xm - popa) * f, w + (wp - w) * f, z - cae) for f in P])
+    return F
+
+
+RODILLA = ((0, 0), (.38, .015), (.72, .10), (.90, .27), (.93, .48), (.86, .72), (.78, 1.0))      # sección de un depósito con el hueco de las rodillas
+
+
+def secciones(E, forma=((0, 0), (.36, .012), (.70, .085), (.90, .25), (.985, .47), (1.0, .70), (.95, 1.0))):
+    """Filas de la lona a partir de (x, alto, bajo, medio ancho[, forma]) en cada estación."""
+    F = []
+    for i in range(len(forma)): F.append([(x, w * (fo or forma)[i][0], a - (a - b) * (fo or forma)[i][1]) for x, a, b, w, fo in [(*e, None) if len(e) == 4 else e for e in E]])
+    return F
+
+
+def aleta(eje, R=(.330, .327, .316, .297, .262, .205, .120), Y=(0, .032, .054, .067, .073, .076, .079), a0=52, a1=176, n=11):
+    """Hoja del guardabarros, que envuelve la rueda: filas del centro al costado, de delante atrás. eje = centro de la rueda."""
+    a = np.radians(np.linspace(a0, a1, n)); return Carena([[(eje[0] + r * np.cos(t), y, eje[2] + r * np.sin(t)) for t in a] for r, y in zip(R, Y)], 'a', (eje[0], 0, eje[2]))
+
+
 # ------------------------------------------------------------------ piezas de chasis
 def espejada(f): return unir(*[f(s) for s in (1, -1)])
 
