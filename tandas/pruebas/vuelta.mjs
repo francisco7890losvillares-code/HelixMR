@@ -6,7 +6,7 @@ import { Moto } from '../src/fisica/moto.js';
 import { cambioAutomatico } from '../src/fisica/cambio.js';
 import { MOTOS } from '../src/motos/catalogo.js';
 const g = 180 / Math.PI, nivel = +(process.argv[2] ?? 1), vueltas = +(process.argv[3] ?? 1), detalle = process.argv[4] === 'v';
-const c = new Circuito(JSON.parse(readFileSync(new URL('../datos/almeria.json', import.meta.url))));
+const c = new Circuito(JSON.parse(readFileSync(new URL(`../datos/${process.env.PISTA ?? 'almeria'}.json`, import.meta.url))));
 const m = new Moto(MOTOS[process.env.MOTO ?? 'zx6r']), a = new Autopiloto(c, m, nivel), p = c.punto(c.n - 30, 0), i0 = c.n - 30;
 m.reset(p[0], p[1], p[2], Math.atan2(c.ty[i0], c.tx[i0]), 0, 1); m.del.neu.reset(70); m.tras.neu.reset(70);
 const ctl = { gas: 0, frenoDel: 0, frenoTras: 0, lean: 0 }, DT = 0.001; let t = 0, tv = 0, vuelta = -1, sPrev = c.s[i0], mx = { lean: 0, ex: 0, v: 0, fuera: 0, zf: 0, frD: 0, latG: 0 }, prox = 0; const lap = [];

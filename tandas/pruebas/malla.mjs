@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { Circuito } from '../src/pista/circuito.js';
 import { mallaPista, mallaTerreno, mallaRelieve } from '../src/pista/malla.js';
-const c = new Circuito(JSON.parse(readFileSync(new URL('../datos/almeria.json', import.meta.url))));
+const c = new Circuito(JSON.parse(readFileSync(new URL(`../datos/${process.env.PISTA ?? 'almeria'}.json`, import.meta.url))));
 let t = performance.now(); const P = mallaPista(c); console.log('pista', (performance.now() - t).toFixed(0), 'ms'); t = performance.now();
 const T = mallaTerreno(c); console.log('terreno', (performance.now() - t).toFixed(0), 'ms'); t = performance.now();
 const M = mallaRelieve(c, 0, T.hueco), L = mallaRelieve(c, 1, [71, 146, 71, 146]); console.log('relieve', (performance.now() - t).toFixed(0), 'ms');

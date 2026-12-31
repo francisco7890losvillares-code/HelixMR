@@ -1,19 +1,21 @@
 /**
  * El box: un garaje abierto en la fachada, el suelo que lo une con el carril y el camino hasta la trazada.
  *
- * Tiene ejes propios: t, metros a lo largo de la fachada en el sentido de la marcha, y e, metros hacia dentro del edificio.
+ * Tiene ejes propios: t, metros a lo largo de la fachada con el edificio a la izquierda (en el sentido de la marcha, o al revés si los
+ * boxes están a la derecha de la pista: sent = 1 o −1), y e, metros hacia dentro del edificio.
  * Lo usan la física (qué se pisa), los choques (el hueco en el edificio) y el escenario (qué se dibuja).
  */
 const G = 9.81, clamp = (x, a, b) => (x < a ? a : x > b ? b : x), suave = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 export const LIMITE = 60 / 3.6;                          // límite del carril de boxes (m/s)
-const GIRO = 5.8, DENTRO = 2.9, SALE = 126, ENTRA = 144, FIN = 200;   // radio de la salida, eje trasero al empezar, y metros de pista: fin del límite, empieza a entrar y ya en la trazada
+const GIRO = 5.8, DENTRO = 2.9;                          // radio de la salida y eje trasero al empezar
 
 export class Box {
   constructor(c) {
     const g = c.datos.garaje, [x, y] = g.desde, L = this.L = Math.hypot(g.hasta[0] - x, g.hasta[1] - y);
     this.c = c; this.x = x; this.y = y; this.ux = (g.hasta[0] - x) / L; this.uy = (g.hasta[1] - y) / L; this.nx = -this.uy; this.ny = this.ux;
     this.centro = g.puerta; this.t0 = g.puerta - g.ancho / 2; this.t1 = g.puerta + g.ancho / 2; this.fondo = g.fondo;
-    const l = c.pit.map(q => this.local(q[0], q[1])), k = l.findIndex(q => q[0] > g.puerta); this.carril = l[k - 1][1] + (l[k][1] - l[k - 1][1]) * (g.puerta - l[k - 1][0]) / (l[k][0] - l[k - 1][0]);   // e del centro del carril frente a la puerta
+    const b = c.datos.boxes; this.lado = b.lado; this.sale = b.limite; this.entra = b.entra; this.meta = b.trazada;   // metros de pista: fin del límite, empieza a entrar y ya en la trazada
+    const l = c.pit.map(q => this.local(q[0], q[1])), S = this.sent = l[l.length - 1][0] > l[0][0] ? 1 : -1, k = l.findIndex(q => (q[0] - g.puerta) * S > 0); this.carril = l[k - 1][1] + (l[k][1] - l[k - 1][1]) * (g.puerta - l[k - 1][0]) / (l[k][0] - l[k - 1][0]);   // e del centro del carril frente a la puerta
     const p = this.punto(g.puerta, DENTRO); this.sitio = { x: p[0], y: p[1], rumbo: Math.atan2(-this.ny, -this.nx) }; this._camino();
   }
 
@@ -21,6 +23,9 @@ export class Box {
   local(x, y) { const a = x - this.x, b = y - this.y; return [a * this.ux + b * this.uy, a * this.nx + b * this.ny]; }
   /** ¿Es suelo del garaje o la acera que hay entre las puertas y el carril? */
   pisa(x, y) { const [t, e] = this.local(x, y); return e < this.fondo && e > this.carril && t > -2 && t < this.L + 2 && (e < 0.05 || (t > this.t0 && t < this.t1)); }
+  /** Asfalto entre el muro de boxes y la fachada: hasta qué separación del borde de la pista llega en s (−1 si ahí no hay). Sólo si el circuito lo trae. */
+  ancho(s) { const E = this.c.datos.boxes.explanada; if (!E || s < E[0][0] || s > E[E.length - 1][0]) return -1; const k = Math.max(1, E.findIndex(q => q[0] >= s)), a = E[k - 1], b = E[k]; return a[1] + (b[1] - a[1]) * (s - a[0]) / (b[0] - a[0]); }
+  explanada(x, y) { const { c, lado } = this, m = c.datos.boxes; if (!m.explanada) return false; const k = c.cercano(x, y, 40); if (k < 0) return false; const o = c.proyectar(x, y, this._o ??= {}, k), s = o.s > c.L / 2 ? o.s - c.L : o.s, f = o.d * lado - c.datos.ancho / 2; return f > Math.min(m.muro[2], .4) && f < this.ancho(s); }
   /** ¿Queda dentro del edificio, detrás de las puertas? */
   tapa(x, y) { const [t, e] = this.local(x, y); return e > 0.3 && e < 12 && t > 0.3 && t < this.L - 0.3; }
   /** Planta de un edificio con el garaje quitado, si la puerta da a una de sus paredes. */
@@ -32,10 +37,10 @@ export class Box {
 
   /** Camino hasta la trazada: recto hasta la puerta, giro al carril, carril y entrada en pista. Un punto por metro, con su curvatura y su velocidad. */
   _camino() {
-    const c = this.c, tc = this.centro, ec = this.carril, o = {}, P = []; for (let e = DENTRO - .65; e > ec + GIRO; e -= .5) P.push(this.punto(tc, e)); for (let k = 0; k <= 14; k++) { const a = k / 14 * Math.PI / 2; P.push(this.punto(tc + GIRO * (1 - Math.cos(a)), ec + GIRO * (1 - Math.sin(a)))); }
-    const d0 = [0, 0]; for (const q of c.pit) { if (this.local(q[0], q[1])[0] < tc + GIRO + 1) continue; c.proyectar(q[0], q[1], o, c.cercano(q[0], q[1])); if (o.s > ENTRA && o.s < c.L / 2) break; d0[0] = o.s; d0[1] = o.d; P.push(q); }
+    const c = this.c, tc = this.centro, ec = this.carril, S1 = this.sent, SALE = this.sale, ENTRA = this.entra, FIN = this.meta, o = {}, P = []; for (let e = DENTRO - .65; e > ec + GIRO; e -= .5) P.push(this.punto(tc, e)); for (let k = 0; k <= 14; k++) { const a = k / 14 * Math.PI / 2; P.push(this.punto(tc + S1 * GIRO * (1 - Math.cos(a)), ec + GIRO * (1 - Math.sin(a)))); }
+    const d0 = [0, 0]; for (const q of c.pit) { if ((this.local(q[0], q[1])[0] - tc) * S1 < GIRO + 1) continue; c.proyectar(q[0], q[1], o, c.cercano(q[0], q[1])); if (o.s > ENTRA && o.s < c.L / 2) break; d0[0] = o.s; d0[1] = o.d; P.push(q); }
     // del carril a la trazada, con salida y llegada paralelas a cada uno (Hermite en metros de pista y separación del eje)
-    const td = (s) => { const f = c.indice(s), i = f | 0; return c.traz[i] + (f - i) * (c.traz[(i + 1) % c.n] - c.traz[i]); }, h = FIN - d0[0], m0 = -.13 * h, m1 = (td(FIN + 4) - td(FIN - 4)) / 8 * h;
+    const td = (s) => { const f = c.indice(s), i = f | 0; return c.traz[i] + (f - i) * (c.traz[(i + 1) % c.n] - c.traz[i]); }, h = FIN - d0[0], m0 = -.13 * this.lado * h, m1 = (td(FIN + 4) - td(FIN - 4)) / 8 * h;
     for (let s = d0[0] + 3; s < FIN + 170; s += 3) { const t = Math.min(1, (s - d0[0]) / h), t2 = t * t, t3 = t2 * t, d = s >= FIN ? td(s) : (2 * t3 - 3 * t2 + 1) * d0[1] + (t3 - 2 * t2 + t) * m0 + (3 * t2 - 2 * t3) * td(FIN) + (t3 - t2) * m1, p = c.punto(c.indice(s), d); P.push([p[0], p[1]]); }
     let q = [P[0]], resto = 1; for (let i = 0; i + 1 < P.length; i++) { let a = P[i]; const b = P[i + 1]; let L = Math.hypot(b[0] - a[0], b[1] - a[1]); while (L >= resto && L > 0) { const t = resto / L; a = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; q.push(a); L -= resto; resto = 1; } resto -= L; }
     for (let r = 0; r < 3; r++) q = q.map((a, i) => (i && i + 1 < q.length ? [(q[i - 1][0] + 2 * a[0] + q[i + 1][0]) / 4, (q[i - 1][1] + 2 * a[1] + q[i + 1][1]) / 4] : a));

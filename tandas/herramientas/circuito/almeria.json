@@ -212,5 +212,14 @@
   "puerta": 17.25,
   "ancho": 4.5,
   "fondo": 9
+ },
+ "_boxes": "Boxes a la izquierda de la recta. muro: principio y fin (metros desde la meta) y separación del borde de la pista; portico: separación del eje de sus dos apoyos; limite, entra y trazada: dónde acaba el límite de velocidad, dónde se empieza a entrar en la pista y dónde se llega a la trazada",
+ "boxes": {
+  "lado": 1,
+  "muro": [-96, 118, 1.05],
+  "portico": [7.05, -9.2],
+  "limite": 126,
+  "entra": 144,
+  "trazada": 200
  }
 }

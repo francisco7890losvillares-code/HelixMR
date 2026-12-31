@@ -2,7 +2,7 @@
  *  node pruebas/teclado.mjs [teclas|unDedo|guiado|libre] [ritmo] [semilla] [vueltas]    ELEC=tc=1,abs=3 cambia la electrónica */
 import { readFileSync } from 'node:fs';
 import { Circuito } from '../src/pista/circuito.js'; import { Moto } from '../src/fisica/moto.js'; import { MOTOS } from '../src/motos/catalogo.js'; import { Asistente, DOSIS } from '../src/asistente.js'; import { limpia } from '../src/fisica/reglaje.js'; import { cambioAutomatico } from '../src/fisica/cambio.js'; import * as EL from '../src/fisica/electronica.js'; const { BASE } = EL;
-const datos = JSON.parse(readFileSync(new URL('../datos/almeria.json', import.meta.url))), c = new Circuito(datos), modo = process.argv[2] ?? 'teclas', nivel = +(process.argv[3] ?? .85), semilla = +(process.argv[4] ?? 1), vueltas = +(process.argv[5] ?? 1);
+const datos = JSON.parse(readFileSync(new URL(`../datos/${process.env.PISTA ?? 'almeria'}.json`, import.meta.url))), c = new Circuito(datos), modo = process.argv[2] ?? 'teclas', nivel = +(process.argv[3] ?? .85), semilla = +(process.argv[4] ?? 1), vueltas = +(process.argv[5] ?? 1);
 let r = semilla * 7919 + 13; const rnd = () => (r = (r * 48271) % 2147483647) / 2147483647;
 const m = new Moto(MOTOS[process.env.MOTO ?? 'zx6r'], limpia(JSON.parse(process.env.REG ?? '{}'))), A = new Asistente(c, m), op = { guiado: modo === 'guiado', frenada: modo === 'guiado' || modo === 'unDedo', asistida: modo !== 'libre' }; m.ayudas = { ...BASE, auto: true, ...Object.fromEntries((process.env.ELEC ?? '').split(',').filter(Boolean).map(q => { const [k, v] = q.split('='); return [k, +v]; })) };
 const s0 = c.L - 60, f = c.indice(s0), p = c.punto(f, 0), i0 = f | 0; m.reset(p[0], p[1], p[2], Math.atan2(c.ty[i0], c.tx[i0]), 0, 1); A.reset();

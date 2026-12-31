@@ -97,6 +97,13 @@ def grafo(m):
     return nodos, ady, max(pit, key=len) if pit else []
 
 
+def cerrada(m, meta):
+    """La vuelta entera, cuando el mapa la trae en una sola vía cerrada: la que pasa junto a la meta."""
+    L = [np.array([m.xy(c) for c in l]) for f in m.osm["roads"] if f["props"].get("kind_detail") == "raceway" for l in m.lineas(f["coords"])]
+    L = [l for l in L if len(l) > 20 and math.dist(l[0], l[-1]) < 1 and LineString(l).distance(Point(meta)) < 12]
+    return max(L, key=lambda l: LineString(l).length)[:-1]
+
+
 def vuelta(nodos, ady, paso):
     P = np.array(nodos)
     ids = [int(np.argmin(np.hypot(P[:, 0] - x, P[:, 1] - y))) for x, y in paso]
@@ -196,6 +203,13 @@ def curvatura(X, h, sig=0):
     return filtro(k, sig, h) if sig else k
 
 
+def en_pista(X, h, s, d):
+    """Punto a s metros de la meta y d metros a la izquierda del eje."""
+    i = s / h; k = int(math.floor(i)); f = i - k; N = len(X); a, b = X[k % N], X[(k + 1) % N]
+    t = (b - a) / math.dist(a, b)
+    return a + (b - a) * f + d * np.array([-t[1], t[0]])
+
+
 def filtro(a, sig, h):
     f = np.fft.rfft(a); w = np.fft.rfftfreq(len(a), h) * 2 * np.pi
     return np.fft.irfft(f * np.exp(-.5 * (w * sig) ** 2), len(a))
@@ -268,7 +282,7 @@ def main():
     cfg = json.load(open(a.config))
     m = Mapa(cfg, a.cache)
     nodos, ady, pit = grafo(m)
-    V = vuelta(nodos, ady, cfg["paso"])
+    V = vuelta(nodos, ady, cfg["paso"]) if "paso" in cfg else cerrada(m, cfg["meta"])
     X = suavizar(V, cfg)
     X, L = remuestrear(X, cfg["meta"])
     N = len(X); h = L / N
@@ -292,6 +306,8 @@ def main():
     xr = X + race[:, None] * np.column_stack([-np.gradient(X[:, 1]), np.gradient(X[:, 0])]) / h
     kr = curvatura(xr, h, 4)
     print(f"  trazada: radio mínimo {1 / abs(kr).max():.1f} m")
+    if "carril" in cfg["boxes"]:  # calle de boxes dada en metros de vuelta y separación del eje
+        pit = [en_pista(X, h, *q) for q in cfg["boxes"]["carril"]]
     # Edificios, carreteras, agua
     edif = []
     polys = []
@@ -300,7 +316,10 @@ def main():
             q = Polygon([m.xy(c) for c in g[0]])
             if q.is_valid and q.area > 20:
                 polys.append(q)
-    for q in (lambda u: list(u.geoms) if hasattr(u, "geoms") else [u])(unary_union([q.buffer(.05) for q in polys])):
+    cam = cfg.get("edificios", {})
+    polys = [q for q in polys if not any(q.contains(Point(p)) for p in cam.get("quita", []))] + [Polygon(p) for p in cam.get("pon", [])]
+    cerca = (lambda g: True) if "radio" not in cfg else (lambda g: g.distance(Point((X.max(0) + X.min(0)) / 2)) < cfg["radio"])
+    for q in (lambda u: list(u.geoms) if hasattr(u, "geoms") else [u])(unary_union([q.buffer(.05) for q in polys if cerca(q)])):
         q = q.simplify(.6)
         edif.append([[round(x, 1), round(y, 1)] for x, y in list(q.exterior.coords)[:-1]])
     vias = []
@@ -309,12 +328,14 @@ def main():
         if kd in ("raceway",):
             continue
         for l in m.lineas(f["coords"]):
-            vias.append(dict(t=kd, p=[[round(v, 1) for v in m.xy(c)] for c in l]))
+            if cerca(LineString([m.xy(c) for c in l])):
+                vias.append(dict(t=kd, p=[[round(v, 1) for v in m.xy(c)] for c in l]))
     agua = []
     for f in m.osm.get("water", []):
         if f["type"] in ("Polygon", "MultiPolygon"):
             for g in ([f["coords"]] if f["type"] == "Polygon" else f["coords"]):
-                agua.append([[round(v, 1) for v in m.xy(c)] for c in g[0][:-1]])
+                if cerca(LineString([m.xy(c) for c in g[0]])):
+                    agua.append([[round(v, 1) for v in m.xy(c)] for c in g[0][:-1]])
     otras = []  # otras pistas de asfalto que se ven desde la nuestra
     eje = LineString(np.vstack([X, X[:1]]))
     for u in ady:
@@ -337,8 +358,9 @@ def main():
         eje=dict(n=N, x=b64(np.round(X[:, 0] * 100).astype("<i4")), y=b64(np.round(X[:, 1] * 100).astype("<i4")),
                  z=b64(np.round((z - z0) * 1000).astype("<i4")), peralte=b64(np.round(bank * 1e5).astype("<i2")),
                  trazada=b64(np.round(race * 1000).astype("<i2"))),
-        pit=[[round(v, 1) for v in q] for q in pit], edificios=edif, vias=vias, agua=agua, otras_pistas=otras, relieve=rel,
+        pit=[[round(float(v), 1) for v in q] for q in pit], edificios=edif, vias=vias, agua=agua, otras_pistas=otras, relieve=rel,
         pavimento=cfg.get("pavimento", []), llanos=cfg.get("llanos", []), garaje=cfg.get("garaje"),
+        boxes={k: v for k, v in cfg["boxes"].items() if k != "carril"}, bordes=cfg.get("bordes"),
         atribucion="Trazado: © colaboradores de OpenStreetMap (ODbL). Relieve: Copernicus DEM GLO-30, "
                    "© DLR e.V. 2010-2014 y © Airbus Defence and Space GmbH 2014-2018, proporcionado en el marco de COPERNICUS "
                    "por la Unión Europea y la ESA. Color del terreno: contiene datos modificados de Copernicus Sentinel 2024.")

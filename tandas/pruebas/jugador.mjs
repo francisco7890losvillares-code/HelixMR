@@ -16,7 +16,7 @@ export const GENTE = {
 };
 
 export function juega({ nivel = 'normal', entrada = 'teclas', soltura = 'torpe', vueltas = 3, semilla = 1, moto = 'zx6r', reg = {}, elec = {}, cuenta = null }) {
-  const c = juega.c ??= new Circuito(JSON.parse(readFileSync(new URL('../datos/almeria.json', import.meta.url)))), N = NIVELES[nivel], P = GENTE[soltura]; let r = semilla * 7919 + 13; const rnd = () => (r = (r * 48271) % 2147483647) / 2147483647, normal = () => Math.sqrt(-2 * Math.log(1 - rnd())) * Math.cos(6.2832 * rnd());
+  const c = juega.c ??= new Circuito(JSON.parse(readFileSync(new URL(`../datos/${process.env.PISTA ?? 'almeria'}.json`, import.meta.url)))), N = NIVELES[nivel], P = GENTE[soltura]; let r = semilla * 7919 + 13; const rnd = () => (r = (r * 48271) % 2147483647) / 2147483647, normal = () => Math.sqrt(-2 * Math.log(1 - rnd())) * Math.cos(6.2832 * rnd());
   const m = new Moto(MOTOS[moto], limpia(reg)), A = new Asistente(c, m), op = { guiado: N.op.direccion === 'guiada', asistida: N.op.direccion === 'asistida', frenada: N.op.frenada }; m.ayudas = { ...N.el, salva: N.op.salva, ...elec, auto: true };
   const guia = A.guia, n = c.n, ds = c.L / n, w = c.datos.ancho / 2, ent = { giro: 0, analogico: entrada !== 'teclas', dedo: entrada === 'dedo', curva: 1.3, gas: 0, freno: 0, tras: 0 }, ctl = { gas: 0, frenoDel: 0, frenoTras: 0, lean: 0 };
   const pon = (s, v, marcha, d) => { const f = c.indice(s), i = f | 0, p = c.punto(f, d ?? c.traz[i]); m.reset(p[0], p[1], p[2], Math.atan2(c.ty[i], c.tx[i]), v, marcha); A.reset(); cola.length = 0; err.fill(0); de.fill(null); fre = false; };

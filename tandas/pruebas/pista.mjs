@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { Circuito } from '../src/pista/circuito.js';
 const t0 = performance.now();
-const c = new Circuito(JSON.parse(readFileSync(new URL('../datos/almeria.json', import.meta.url))));
+const c = new Circuito(JSON.parse(readFileSync(new URL(`../datos/${process.env.PISTA ?? 'almeria'}.json`, import.meta.url))));
 console.log('carga', (performance.now() - t0).toFixed(0), 'ms | L', c.L.toFixed(1), 'n', c.n, '| curvas', c.curvas.length);
 for (const q of c.curvas) console.log(`  T${q.num} ${q.lado > 0 ? 'izq' : 'der'} s ${q.ini.toFixed(0)}-${q.fin.toFixed(0)} vértice ${q.vertice.toFixed(0)} giro ${q.giro.toFixed(0)}° radio ${q.radio.toFixed(0)} m`);
 const tramos = (a, u) => { let r = [], on = -1; for (let i = 0; i <= c.n; i++) { const v = i < c.n && a[i] > u; if (v && on < 0) on = i; if (!v && on >= 0) { r.push(`${c.s[on].toFixed(0)}-${c.s[i].toFixed(0)}`); on = -1; } } return r.join(' '); };

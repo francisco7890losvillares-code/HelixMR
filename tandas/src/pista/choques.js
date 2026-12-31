@@ -6,8 +6,8 @@ const dentro = (pol, x, y) => { let r = false; for (let i = 0, j = pol.length - 
 
 export class Choques {
   constructor(c, edificios) {
-    const w = c.datos.ancho / 2; this.c = c; this.w = w; this.muro = { a: c.L - 96, b: 118, d: w + 1.05, e: 0.14 };
-    this.postes = [w + 1.05, -w - 3.2].map(d => { const p = c.punto(c.indice(2), d); return [p[0], p[1], 0.32]; });
+    const w = c.datos.ancho / 2, { lado, muro, portico } = c.datos.boxes; this.c = c; this.w = w; this.muro = { a: c.L + muro[0], b: muro[1], d: lado * (w + muro[2]), e: 0.14 };
+    this.postes = portico.map(d => { const p = c.punto(c.indice(2), d); return [p[0], p[1], 0.32]; });
     this.casas = edificios.map(e => c.box?.hueco(e) ?? e).map(p => ({ p, x0: Math.min(...p.map(q => q[0])) - 1, x1: Math.max(...p.map(q => q[0])) + 1, y0: Math.min(...p.map(q => q[1])) - 1, y1: Math.max(...p.map(q => q[1])) + 1 }));
     this.o = {}; this.r = { pen: 0, nx: 0, ny: 0 };
   }
@@ -17,7 +17,8 @@ export class Choques {
     const { c, o, w, muro, r: R } = this; c.proyectar(x, y, o, hint);
     let l = o.d >= 0 ? 0 : 1; if (Math.abs(o.d) > c.v(c.libre[l], o)) { c.proyectar(x, y, o, c.cercano(x, y, 90)); l = o.d >= 0 ? 0 : 1; }
     const ad = Math.abs(o.d), sg = l ? -1 : 1, lado = (pen, s) => { R.pen = pen; R.nx = -o.uy * s; R.ny = o.ux * s; return R; };
-    const v = c.valla[l][o.i], v2 = c.valla[l][(o.i + 1) % c.n]; if (v > 0 && v2 > 0) { const pen = ad + r - (w + v + o.t * (v2 - v)); if (pen > 0 && pen < 1.6) return lado(pen, -sg); }
+    const v = c.valla[l][o.i], v2 = c.valla[l][(o.i + 1) % c.n]; if (v > 0 && v2 > 0) { // el muro puede abrirse o cerrarse respecto a la pista: se empuja de través al muro, no a la pista
+      const m = (v2 - v) / (c.s[o.i + 1] - c.s[o.i]), q = 1 / Math.sqrt(1 + m * m), pen = (ad + r / q - (w + v + o.t * (v2 - v))) * q; if (pen > 0 && pen < 1.6) { R.pen = pen; R.nx = (o.ux * m + o.uy * sg) * q; R.ny = (o.uy * m - o.ux * sg) * q; return R; } }
     if ((o.s > muro.a || o.s < muro.b) && Math.abs(o.d - muro.d) < r + muro.e) { const s = o.d < muro.d ? -1 : 1; return lado(r + muro.e - Math.abs(o.d - muro.d), s); }
     for (const p of this.postes) { const dx = x - p[0], dy = y - p[1], q = Math.hypot(dx, dy); if (q < r + p[2] && q > 1e-3) { R.pen = r + p[2] - q; R.nx = dx / q; R.ny = dy / q; return R; } }
     for (const e of this.casas) {

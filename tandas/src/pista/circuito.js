@@ -207,7 +207,7 @@ export class Circuito {
    * piano[l][i] anchura del piano; grava[l] = [inicio, fin] desde el borde; borde[l][i] = ancho de la franja llana.
    */
   _escapatorias() {
-    const { n, k, traz } = this, M = () => new Float64Array(n);
+    const { n } = this, M = () => new Float64Array(n);
     this.piano = [M(), M()]; this.g0 = [M(), M()]; this.g1 = [M(), M()]; this.borde = [M(), M()]; this.libre = [M(), M()]; this.trans = [M(), M()]; this.valla = [M(), M()];
     // Espacio libre hasta otro tramo de pista, el muro de boxes o el centro de la curva
     for (let l = 0; l < 2; l++) for (let i = 0; i < n; i++) {
@@ -223,6 +223,27 @@ export class Circuito {
       const f = this.libre[l] = this._alisar(this.libre[l], 4, true), h = this.L / n * 0.75;
       for (let r = 0; r < 2; r++) { for (let i = 0; i < n; i++) f[(i + 1) % n] = Math.min(f[(i + 1) % n], f[i] + h); for (let i = n - 1; i >= 0; i--) f[i] = Math.min(f[i], f[(i + 1) % n] + h); }
     }
+    if (this.datos.bordes) this._medidos(); else this._deducidos(); this._boxes();
+  }
+
+  /** Bordes medidos uno a uno (datos.bordes): cada tramo trae sus puntos [s, valores…] y entre ellos se reparte en línea recta. */
+  _medidos() {
+    const { n } = this, w = this.datos.ancho / 2, h = this.L / n, B = this.datos.bordes, F = (l, i) => { let k = 0; for (let j = -2; j <= 2; j++) k = Math.max(k, (l ? -1 : 1) * this.k[(i + j + n) % n]); return Math.min(this.libre[l][i], .92 / Math.max(k, .01)) - w; };   // hasta el otro tramo de pista o, por dentro de la curva, casi hasta su centro
+    const pon = (P, f) => { let j = 0; for (let i = Math.ceil(P[0][0] / h - 1e-6); i * h <= P[P.length - 1][0] + 1e-6; i++) { while (j + 2 < P.length && P[j + 1][0] < i * h) j++; const a = P[j], b = P[j + 1], t = clamp((i * h - a[0]) / (b[0] - a[0] || 1), 0, 1); f(((i % n) + n) % n, a.map((v, k) => v + t * (b[k] - v)), Math.min(i * h - P[0][0], P[P.length - 1][0] - i * h)); } };
+    this.escape = [new Float64Array(n), new Float64Array(n)];                 // asfalto de escape: anchura
+    for (let l = 0; l < 2; l++) {
+      for (const [a, b, an] of B.pianos[l]) pon([[a], [b]], (i, v, e) => { this.piano[l][i] = an * Math.min(1, .25 + e / 6); });
+      for (const T of B.grava[l]) pon(T, (i, [, g0, g1], e) => { this.g0[l][i] = g0; this.g1[l][i] = g0 + (Math.min(g1, F(l, i) * .8) - g0) * Math.sqrt(Math.min(1, .06 + e / 16)); });
+      for (const T of B.muros[l]) pon(T, (i, [, d]) => { this.valla[l][i] = Math.min(d, F(l, i) - .6); }); for (const T of B.escape[l]) pon(T, (i, [, d]) => { this.escape[l][i] = d; });
+      const g = this._alisar(this.g1[l], 2), v = this._alisar(this.valla[l], 2);
+      for (let i = 0; i < n; i++) { if (!this.g1[l][i]) this.g0[l][i] = 3; this.borde[l][i] = clamp(Math.max(9, this.g1[l][i] + 1, g[i] + 1, v[i] + 1.2), 1.5, Math.max(1.5, F(l, i) * .72)); }
+      this.borde[l] = this._alisar(this.borde[l], 4, true); for (let i = 0; i < n; i++) this.trans[l][i] = clamp(F(l, i) * .95 - this.borde[l][i], 1, 26);
+    }
+  }
+
+  /** Bordes deducidos: pianos donde la trazada toca el borde, y grava en el exterior de las curvas. */
+  _deducidos() {
+    const { n, traz } = this, M = () => new Float64Array(n);
     // Pianos: donde la trazada toca el borde (vértices y salidas; en éstas siguen hasta que la moto se despega del borde)
     const w = this.datos.ancho / 2;
     for (let l = 0; l < 2; l++) {
@@ -258,7 +279,6 @@ export class Circuito {
       this._cerrar(v, 12, 14);
       const m = this._alisar(this.g1[l], 6); for (let i = 0; i < n; i++) this.valla[l][i] = v[i] ? Math.min(Math.max(m[i], 13) + 3, this.libre[l][i] - w - 2) : 0;
     }
-    this._boxes();
   }
 
   _alisar(a, r, min = false) {
@@ -334,6 +354,7 @@ export class Circuito {
         const talud = this.talud(wp, f); if (talud > 0) { z += talud; zd += sg * (this.talud(wp, f + 0.02) - talud) / 0.02; }
         if (tipo === 2 && f < 3.2 + wp) { suelta = suave(wp + 0.3, 3.2 + wp, f); am *= suelta; mu = 0.88 + (mu - 0.88) * suelta; }   // pegado al asfalto, tierra pisada: da una oportunidad de volver
       }
+      if (tipo >= 2 && this.escape && f < this.v(this.escape[l], o)) { mu = 0.92; tipo = 4; rr = 0.014; am = 0.0015; suelta = 0; }
       if (tipo >= 2 && this.enBoxes(px, py)) { mu = 0.96; tipo = 4; rr = 0.014; am = 0.0015; suelta = 0; }
     } else {
       // Agarre: la trazada tiene goma; el resto, polvo del desierto
@@ -355,9 +376,9 @@ export class Circuito {
   /** La tierra se arrima al canto exterior del piano y baja poco a poco: al volver a la pista no hay un bordillo que saltar. */
   talud(wp, f) { return wp > 0.1 && f < wp + 2.2 ? 0.0316 * Math.min(1, wp / 0.8) * (1 - suave(0, 2.2, f - wp)) : 0; }
 
-  /** ¿Es la calle de boxes, su acera o el garaje? */
+  /** ¿Es la calle de boxes, su acera, el garaje o lo que hay asfaltado entre el muro y la fachada? */
   enBoxes(px, py) {
-    if (this.box?.pisa(px, py)) return true;
+    if (this.box?.pisa(px, py) || this.box?.explanada(px, py)) return true;
     const p = this.pit, b = this._bp ?? (this._bp = p.reduce((a, q) => [Math.min(a[0], q[0]), Math.min(a[1], q[1]), Math.max(a[2], q[0]), Math.max(a[3], q[1])], [1e9, 1e9, -1e9, -1e9])), m = this.anchoPit;
     if (px < b[0] - m || py < b[1] - m || px > b[2] + m || py > b[3] + m) return false;
     for (let i = 0; i + 1 < p.length; i++) { const ax = p[i][0], ay = p[i][1], dx = p[i + 1][0] - ax, dy = p[i + 1][1] - ay, t = clamp(((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy), 0, 1); if ((px - ax - t * dx) ** 2 + (py - ay - t * dy) ** 2 < m * m) return true; }
